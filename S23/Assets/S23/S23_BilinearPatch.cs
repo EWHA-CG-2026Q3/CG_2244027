@@ -11,6 +11,7 @@ public class S23_BilinearPatch : MonoBehaviour
     [Range(1, 24)] public int uSegments = 12;
     [Range(1, 24)] public int vSegments = 12;
     public bool doubleSided = true;
+    public bool rotateTexture90;
 
     private Mesh mesh;
 
@@ -46,7 +47,7 @@ public class S23_BilinearPatch : MonoBehaviour
                               + u * v * corner11.position;
                 int index = j * width + i;
                 vertices[index] = transform.InverseTransformPoint(world);
-                uv[index] = new Vector2(u, v);
+                uv[index] = rotateTexture90 ? new Vector2(v, u) : new Vector2(u, v);
                 colors[index] = Color.Lerp(new Color(0.12f, 0.44f, 0.34f), new Color(0.65f, 0.89f, 0.56f), v);
                 if (doubleSided)
                 {

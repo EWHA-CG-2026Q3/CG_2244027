@@ -60,7 +60,7 @@ public static class S23ScreenshotCapture
     private static void Update()
     {
         if (!capturing || !EditorApplication.isPlaying) return;
-        if (EditorApplication.timeSinceStartup - startedAt < 1.5d) return;
+        if (EditorApplication.timeSinceStartup - startedAt < 6d) return;
         if (!requested)
         {
             ScreenCapture.CaptureScreenshot(outputPath);

@@ -26,12 +26,26 @@ public static class S23SceneBuilder
         Debug.Log("S23 scenes built: spline extrude vines, textured bilinear leaves, double-sided pavilion canopy, and shader comparison.");
     }
 
+    // aitextured.com PBR set generated from the course leaf PNG (Base Color keeps the PNG alpha).
+    private const string LeafBase = Root + "ThirdParty/MintLeaf/MintLeaf_BaseColor.png";
+    private const string LeafNormal = Root + "ThirdParty/MintLeaf/MintLeaf_Normal.png";
+    private const string LeafAO = Root + "ThirdParty/MintLeaf/MintLeaf_AO.png";
+
     private static void ConfigureLeafTexture()
     {
-        var importer = (TextureImporter)AssetImporter.GetAtPath(Root + "ThirdParty/Leaf_Course.png");
-        if (importer == null) throw new Exception("Imported course leaf PNG missing");
-        if (importer.alphaIsTransparency) return;
-        importer.alphaIsTransparency = true;
+        Configure(LeafBase, i => { i.textureType = TextureImporterType.Default; i.sRGBTexture = true; i.alphaIsTransparency = true; });
+        Configure(LeafNormal, i => { i.textureType = TextureImporterType.NormalMap; });
+        Configure(LeafAO, i => { i.textureType = TextureImporterType.Default; i.sRGBTexture = false; });
+    }
+
+    private static void Configure(string path, Action<TextureImporter> setup)
+    {
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        if (importer == null) throw new Exception("Missing leaf texture " + path);
+        setup(importer);
+        importer.mipmapEnabled = true;
+        importer.npotScale = TextureImporterNPOTScale.None;   // keep the PNG's own 1347x2100 proportions
+        importer.maxTextureSize = 4096;
         importer.SaveAndReimport();
     }
 
@@ -67,15 +81,26 @@ public static class S23SceneBuilder
         stone = MakeLit(paths[1], new Color(0.43f, 0.48f, 0.46f));
         canopyA = MakeLit(paths[2], new Color(0.94f, 0.82f, 0.56f), 0f, 0.17f);
         canopyB = MakeLit(paths[3], new Color(0.16f, 0.57f, 0.54f), 0f, 0.23f);
-        vine = MakeLit(paths[4], new Color(0.11f, 0.31f, 0.20f));
-        leaf = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { name = paths[5] };
+        vine = MakeLit(paths[4], new Color(0.07f, 0.22f, 0.13f), 0f, 0.72f);
+        leaf = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = paths[5] };
         AssetDatabase.CreateAsset(leaf, Root + paths[5] + ".mat");
         leaf.SetColor("_BaseColor", Color.white);
-        leaf.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "ThirdParty/Leaf_Course.png"));
+        leaf.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(LeafBase));        // Base Map
+        leaf.SetTexture("_BumpMap", AssetDatabase.LoadAssetAtPath<Texture2D>(LeafNormal));      // Normal Map
+        leaf.SetFloat("_BumpScale", 1f);
+        leaf.SetTexture("_OcclusionMap", AssetDatabase.LoadAssetAtPath<Texture2D>(LeafAO));     // Occlusion Map
+        leaf.SetFloat("_OcclusionStrength", 1f);
+        leaf.SetFloat("_Smoothness", 0.35f);
+        leaf.SetFloat("_Metallic", 0f);
         leaf.SetFloat("_AlphaClip", 1f);
         leaf.SetFloat("_Cutoff", 0.4f);
-        leaf.SetFloat("_Cull", 0f);
+        leaf.SetFloat("_Cull", 2f);              // Render Face: Front - the bilinear mesh already has its own back-side triangles
         leaf.EnableKeyword("_ALPHATEST_ON");
+        leaf.EnableKeyword("_NORMALMAP");
+        leaf.EnableKeyword("_OCCLUSIONMAP");
+        leaf.SetOverrideTag("RenderType", "TransparentCutout");
+        leaf.renderQueue = (int)RenderQueue.AlphaTest;
+        leaf.doubleSidedGI = true;
         EditorUtility.SetDirty(leaf);
         combined = MakeShaderMaterial(paths[6], "CG/S23_ToonOutlineVertexColor");
         combined.SetColor("_BaseColor", new Color(1f, 0.98f, 0.91f));
@@ -129,34 +154,21 @@ public static class S23SceneBuilder
         if (!roof) throw new Exception("Pavilion_Roof not found in FBX hierarchy");
         Bounds roofBounds = roof.GetComponent<Renderer>().bounds;
         roof.gameObject.SetActive(false);
-        float groundY = bounds.min.y - 0.04f;
         CreateCanopy(pavilion.transform, roofBounds);
         CreateVines(bounds, roofBounds);
         AddGardenFillLight(bounds);
-        Camera walkerCamera = GameObject.Find("Main Camera").GetComponent<Camera>();
-        walkerCamera.enabled = false;
-        walkerCamera.tag = "Untagged";
-        Camera camera = GameObject.Find("ShotCamera").GetComponent<Camera>();
-        camera.enabled = true;
-        camera.tag = "MainCamera";
-        camera.orthographic = true;
-        camera.orthographicSize = Mathf.Max(bounds.extents.x, bounds.extents.z) * 0.90f;
-        camera.transform.position = bounds.center + new Vector3(bounds.extents.x * 1.45f, bounds.extents.y * 1.0f, -bounds.extents.z * 1.7f);
-        camera.transform.LookAt(bounds.center + Vector3.up * bounds.extents.y * 0.42f);
+        // Keep the S15 first-person SceneWalker (WASD + mouse) as the camera so the scene can be walked in.
+        Camera walkerCamera = GameObject.Find("SceneWalker").GetComponentInChildren<Camera>(true);
+        walkerCamera.enabled = true;
+        walkerCamera.tag = "MainCamera";
+        Camera shot = GameObject.Find("ShotCamera").GetComponent<Camera>();
+        shot.enabled = false;
+        shot.tag = "Untagged";
+        shot.orthographic = false;
+        shot.fieldOfView = 45f;
+        shot.transform.position = new Vector3(bounds.center.x + 6.5f, roofBounds.max.y + 4.2f, bounds.center.z - 7.5f);
+        shot.transform.LookAt(new Vector3(roofBounds.center.x, roofBounds.center.y - 1.0f, roofBounds.center.z - 0.8f));
         EditorSceneManager.SaveScene(scene, Root + "S23_PavilionVineCanopy.unity");
-
-        camera.transform.position = new Vector3(bounds.center.x - bounds.extents.x * 0.35f,
-            groundY + bounds.extents.y * 0.8f, bounds.min.z - bounds.extents.z * 0.85f);
-        camera.transform.LookAt(new Vector3(bounds.center.x - bounds.extents.x * 0.35f,
-            groundY + bounds.extents.y * 0.85f, bounds.min.z + 0.2f));
-        camera.orthographicSize = Mathf.Max(1.3f, bounds.extents.y * 0.95f);
-        EditorSceneManager.SaveScene(scene, Root + "S23_VineLeafCloseup.unity", true);
-
-        camera.transform.position = new Vector3(roofBounds.center.x + roofBounds.extents.x * 0.3f,
-            roofBounds.min.y - Mathf.Max(0.4f, roofBounds.size.y * 0.7f), roofBounds.center.z - roofBounds.extents.z * 0.25f);
-        camera.transform.LookAt(roofBounds.center + Vector3.up * roofBounds.extents.y * 0.45f);
-        camera.orthographicSize = Mathf.Max(roofBounds.extents.x, roofBounds.extents.z) * 1.15f;
-        EditorSceneManager.SaveScene(scene, Root + "S23_CanopyUnderside.unity", true);
         Debug.Log($"S23 Pavilion bounds {bounds}, original roof {roofBounds}; original roof disabled and four double-sided bilinear panels installed.");
     }
 
@@ -206,47 +218,126 @@ public static class S23SceneBuilder
         return new Vector3(x, inner == 2 ? peak : inner == 1 ? shoulder : edge, z);
     }
 
+    // Real-world sizes (metres): a mature climbing stem ~5 cm thick, broad leaves ~35-40 cm long.
+    private const float StemRadius = 0.024f;
+    private const float LeafLength = 0.38f;     // petiole base to leaf tip
+    private const float LeafSpacing = 0.42f;    // distance between leaves along a strand
+
     private static void CreateVines(Bounds pavilion, Bounds roof)
     {
-        float baseY = pavilion.min.y + 0.2f;
-        float topY = roof.min.y - 0.12f;
+        ((TextureImporter)AssetImporter.GetAtPath(LeafBase)).GetSourceTextureWidthAndHeight(out int texW, out int texH);
+        float aspect = (float)texW / texH;   // source PNG 1347 x 2100 = 0.641
+        Debug.Log($"S23 leaf PNG {texW}x{texH}, patch width:height = {aspect:F3}");
+        Physics.SyncTransforms();
+        float topY = roof.min.y - 0.06f;
         var group = new GameObject("S23_Vines_Around_Existing_Pavilion");
+        var centre = new Vector3(roof.center.x, 0f, roof.center.z);
+        int vineIndex = 0;
         for (int depth = -1; depth <= 1; depth += 2)
         for (int side = -1; side <= 1; side += 2)
         {
-            float x = roof.center.x + side * roof.extents.x * 0.82f;
-            float z = roof.center.z + depth * roof.extents.z * 0.88f;
+            float px = roof.center.x + side * roof.extents.x * 0.82f;
+            float pz = roof.center.z + depth * roof.extents.z * 0.88f;
+            Vector3 outward = new Vector3(px - centre.x, 0f, pz - centre.z).normalized;
+            Vector3 lateral = Vector3.Cross(Vector3.up, outward).normalized;
+            Vector3 root = new Vector3(px, 0f, pz) + outward * 0.28f;   // stands free in front of the post/lattice
+            // Leaves turn toward where people look from: the entrance side (-z) for the front vines, outward for the back ones.
+            Vector3 facing = depth < 0 ? (Vector3.back * 0.8f + outward * 0.2f).normalized : outward;
+            float baseY = pavilion.min.y;
+            if (Physics.Raycast(root + Vector3.up * (topY - 0.3f), Vector3.down, out RaycastHit hit, 6f)) baseY = hit.point.y;
+            float h = topY - baseY;
+
             var stem = new GameObject($"Vine_{depth}_{side}_SplineExtrude");
             stem.transform.SetParent(group.transform, true);
             var container = stem.AddComponent<SplineContainer>();
-            var path = new Spline();
-            float h = topY - baseY;
-            path.Add(new float3(x, baseY, z), TangentMode.AutoSmooth);
-            path.Add(new float3(x + side * 0.11f, baseY + h * 0.32f, z + depth * 0.12f), TangentMode.AutoSmooth);
-            path.Add(new float3(x - side * 0.10f, baseY + h * 0.63f, z + depth * 0.07f), TangentMode.AutoSmooth);
-            path.Add(new float3(x + side * 0.07f, topY, z + depth * 0.14f), TangentMode.AutoSmooth);
-            container.Spline = path;
+            // Two strands share the lower trunk, then fork into a Y and sweep up to the top beam (S-curves).
+            Vector3 P(float along, float up, float outOff) => root + lateral * along + outward * outOff + Vector3.up * (baseY + h * up);
+            var strands = new[]
+            {
+                new[] { P(0f, 0f, 0f), P(0.10f, 0.16f, 0.04f), P(-0.04f, 0.34f, 0.07f), P(-0.30f, 0.54f, 0.06f), P(-0.62f, 0.76f, 0.02f), P(-0.78f, 1f, -0.06f) },
+                new[] { P(0f, 0f, 0f), P(0.10f, 0.16f, 0.04f), P(-0.04f, 0.34f, 0.07f), P(0.16f, 0.55f, 0.09f), P(0.14f, 0.78f, 0.04f), P(0.34f, 1f, -0.05f) },
+            };
+            var splines = new System.Collections.Generic.List<Spline>();
+            foreach (Vector3[] knots in strands)
+            {
+                var path = new Spline();
+                foreach (Vector3 k in knots) path.Add(new float3(k.x, k.y, k.z), TangentMode.AutoSmooth);
+                splines.Add(path);
+            }
+            container.Spline = splines[0];
+            container.AddSpline(splines[1]);
             var extrude = stem.AddComponent<SplineExtrude>();
             extrude.Container = container;
-            extrude.Radius = Mathf.Max(0.035f, pavilion.size.x * 0.008f);
-            extrude.Sides = 10;
-            extrude.SegmentsPerUnit = 8;
+            extrude.Radius = StemRadius;
+            extrude.Sides = 14;
+            extrude.SegmentsPerUnit = 12;
             stem.GetComponent<MeshRenderer>().sharedMaterial = vine;
             extrude.Rebuild();
-            for (int i = 0; i < 7; i++)
+
+            // A warm garden lantern beside each vine so the lit PBR leaves read at night.
+            var lampObject = new GameObject($"S23_VineLantern_{depth}_{side}", typeof(Light));
+            lampObject.transform.SetParent(group.transform, true);
+            lampObject.transform.position = root + facing * 1.0f + Vector3.up * (baseY + h * 0.5f);
+            var lamp = lampObject.GetComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.color = new Color(1f, 0.93f, 0.78f);
+            lamp.intensity = 3.4f;
+            lamp.range = 3.4f;
+            lamp.shadows = LightShadows.None;
+
+            var rng = new System.Random(23 + vineIndex++);
+            for (int sIndex = 0; sIndex < splines.Count; sIndex++)
             {
-                float t = (i + 0.6f) / 7.6f;
-                Vector3 anchor = new Vector3(x + side * Mathf.Sin(t * 10f) * 0.11f,
-                    Mathf.Lerp(baseY, topY, t), z + depth * 0.15f);
-                int leafSide = i % 2 == 0 ? -side : side;
-                float length = Mathf.Max(0.45f, pavilion.size.x * 0.095f);
-                Vector3 tip = anchor + new Vector3(leafSide * length, 0.18f + 0.05f * i, depth * 0.15f);
-                Vector3 width = new Vector3(0.03f, 0.24f, 0.06f);
-                MakePatch($"Leaf_{depth}_{side}_{i}", stem.transform,
-                    anchor - width * 0.5f, tip - width * 1.5f,
-                    anchor + width * 0.5f, tip + width * 1.5f, leaf, 16, 8, true);
+                Spline path = splines[sIndex];
+                float length = path.GetLength();
+                // strand 0 carries leaves on the shared trunk too; strand 1 only above the fork
+                float startAt = sIndex == 0 ? 0.55f : h * 0.5f;
+                int leafNo = 0;
+                for (float dist = startAt; dist < length - 0.25f; dist += LeafSpacing * (0.85f + 0.3f * (float)rng.NextDouble()))
+                {
+                    float t = dist / length;
+                    SplineUtility.Evaluate(path, t, out float3 pos, out float3 tan, out float3 _);
+                    Vector3 p = pos;
+                    Vector3 tangent = ((Vector3)tan).normalized;
+                    float alt = (leafNo + sIndex) % 2 == 0 ? 1f : -1f;
+                    float r = (float)rng.NextDouble();
+                    // leaves reach sideways and out from the stem, roughly level, tips slightly drooping
+                    Vector3 across = Vector3.Cross(Vector3.up, facing).normalized;
+                    Vector3 dir = (across * alt * (0.85f + 0.2f * r) + facing * (0.25f + 0.2f * r) + Vector3.up * (-0.05f + 0.25f * r)).normalized;
+                    Vector3 anchor = p + Vector3.ProjectOnPlane(dir, tangent).normalized * StemRadius * 0.8f;
+                    float leafLength = LeafLength * (0.85f + 0.3f * (float)rng.NextDouble());
+                    // blade stands roughly upright and faces outward (toward a visitor), like a hanging climber leaf
+                    Vector3 widthAxis = Vector3.Cross(dir, facing);
+                    if (widthAxis.sqrMagnitude < 1e-4f) widthAxis = Vector3.up;
+                    widthAxis.Normalize();
+                    if (widthAxis.y > 0f) widthAxis = -widthAxis;   // blade hangs below its midrib
+                    MakeLeaf($"Leaf_{depth}_{side}_{sIndex}_{leafNo++}", stem.transform, anchor, dir, widthAxis, facing, leafLength, aspect);
+                }
             }
         }
+    }
+
+    // The course PNG keeps the petiole at its bottom-left corner and the tip at its top-right corner,
+    // so the leaf axis is the rectangle's diagonal. The patch keeps width:height = PNG width:height,
+    // and the diagonal is laid along the growth direction so nothing in the texture is stretched.
+    // The two empty corners are pushed to opposite sides of the blade, so the bilinear surface twists
+    // into a gently curved leaf instead of a flat card.
+    private static void MakeLeaf(string name, Transform parent, Vector3 anchor, Vector3 dir, Vector3 widthAxis,
+        Vector3 facing, float leafLength, float aspect)
+    {
+        float angle = Mathf.Atan(aspect);
+        float height = leafLength * Mathf.Cos(angle);
+        float width = height * aspect;
+        Vector3 xAxis = Mathf.Sin(angle) * dir + Mathf.Cos(angle) * widthAxis;
+        Vector3 yAxis = Mathf.Cos(angle) * dir - Mathf.Sin(angle) * widthAxis;
+        Vector3 normal = Vector3.Cross(xAxis, yAxis).normalized;
+        if (Vector3.Dot(normal, facing) < 0f) normal = -normal;    // front face looks outward
+        float twist = width * 0.22f;
+        Vector3 droop = Vector3.down * leafLength * 0.10f;
+        MakePatch(name, parent, anchor,
+            anchor + xAxis * width - normal * twist,
+            anchor + yAxis * height + normal * twist,
+            anchor + xAxis * width + yAxis * height + droop, leaf, 12, 18);
     }
 
     private static void MakePatch(string name, Transform parent, Vector3 p00, Vector3 p10,

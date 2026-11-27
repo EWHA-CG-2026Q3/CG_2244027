@@ -79,6 +79,7 @@ public class S23_BilinearPatch : MonoBehaviour
         mesh.colors = colors;
         mesh.triangles = triangles;
         mesh.RecalculateNormals();
+        mesh.RecalculateTangents();   // needed so the Normal Map is read in the right tangent frame
         mesh.RecalculateBounds();
         GetComponent<MeshFilter>().sharedMesh = mesh;
     }

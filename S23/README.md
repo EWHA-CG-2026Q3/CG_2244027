@@ -1,25 +1,23 @@
 # S23 — Spline, bilinear patch, combined shader
 
-Open this folder as a separate Unity 6.6 project. All related assets are in `Assets/S23`. `PreviousS15/S15_Landscape.unity` and its dependencies are copied from the user's S15 assignment. The leaf PNG in `ThirdParty/Leaf_Course.png` comes from the professor's course repository.
+Open this folder as a separate Unity 6.6 project. All related assets are in `Assets/S23`. `PreviousS15/` holds the user's S15 landscape (Pavilion scene, SceneWalker) copied into this project.
 
 ## Scenes
 
-- `Assets/S23/S23_PavilionVineCanopy.unity`: the user's existing S15 Pavilion scene, retaining its props, lighting, smoke, and materials, with four Spline Extrude vines, imported-PNG bilinear leaves, and four double-sided bilinear canopy panels added.
-- `Assets/S23/S23_VineLeafCloseup.unity`: close view of the stems and textured leaves.
-- `Assets/S23/S23_CanopyUnderside.unity`: upward view confirming the canopy's back faces are visible.
-- `Assets/S23/S23_ShaderComparison.unity`: left orb has three separate materials on one Mesh Renderer; right orb uses one material with a two-pass shader.
+- `Assets/S23/S23_PavilionVineCanopy.unity` — **walkable** first-person scene (S15 `SceneWalker`: click to lock the mouse, WASD/arrows to walk, Shift to run, Esc to release). Walk up the stairs onto the deck and into the pavilion.
+  - Four Spline Extrude vines (`S23_Vines_Around_Existing_Pavilion`): each `SplineContainer` holds two splines that share the lower trunk and fork into a Y, extruded at a 2.4 cm radius.
+  - Bilinear-patch leaves (~38 cm, petiole on the stem surface). The patch keeps the leaf PNG's 1347:2100 width:height, and the PNG's petiole→tip diagonal lies along the growth direction, so the texture is not stretched. The two empty corners are pushed to opposite sides so the bilinear surface twists into a curved blade.
+  - Leaf material: URP/Lit with Base Map, Normal Map and Occlusion Map from aitextured.com (see below). Small warm lanterns sit beside each vine so the leaves read at night.
+  - `Roof_Canopy_Bilinear` replaces the disabled `Pavilion_Roof`: four double-sided bilinear patches rising to a peak, visible from above and from below.
+- `Assets/S23/S23_ShaderComparison.unity` — left orb: three S20 materials stacked on one Mesh Renderer; right orb: one material using the two-pass `S23_ToonOutlineVertexColor` shader.
 
-The original `Pavilion_Roof` remains in the hierarchy disabled. `Roof_Canopy_Bilinear` is its replacement. `S23_BilinearPatch.cs` generates separate front and back triangles so the canopy can be seen from both sides. The Spline Extrude components are under `S23_Vines_Around_Existing_Pavilion`.
+## Leaf textures
 
-The four S20 reference shaders came from the professor's course repository; `S23_ToonOutlineVertexColor.shader` combines their toon diffuse, outline, and vertex color logic. The left comparison orb shows why stacking three separate materials does not combine the fragment calculations: the later vertex-color surface is drawn over the toon result, leaving a smooth gradient. The right orb shows toon bands, vertex color, and outline in a single material slot.
+`ThirdParty/Leaf_Course.png` is the leaf PNG from the course material (identical to the cleanpng mint-leaf download). It was uploaded to <https://aitextured.com/pbr-texture-generator/> (Normal strength 3.0, AO strength 1.0), and the returned Albedo / Normal / AO maps are in `ThirdParty/MintLeaf/` as `MintLeaf_BaseColor.png`, `MintLeaf_Normal.png` (imported as Normal map), and `MintLeaf_AO.png` (linear).
 
-## Submission files
+## Rebuild and verify
 
-`Submission/S23_Process_Explanation.txt` contains the four-sentence Korean description. The locally captured Game view images are in `Recordings/`:
+- `S23 > Build all scenes` regenerates the vines, leaves, canopy, materials and comparison scene (`Editor/S23SceneBuilder.cs`).
+- `S23 > Rebuild + walkthrough verify + screenshots` rebuilds, then enters Play mode and walks the real CharacterController from the stepping stones, up the stairs, onto the deck and under the canopy, saving frames to `Recordings/` and the reached positions to `Recordings/S23_walkthrough_log.txt` (`Editor/S23WalkVerifier.cs`, `S23WalkthroughDriver.cs`).
 
-- `S23_PavilionVineCanopy_GameView.png`
-- `S23_VineLeafCloseup_GameView.png`
-- `S23_CanopyUnderside_GameView.png`
-- `S23_ShaderComparison_GameView.png`
-
-The `Recordings` directory is ignored by Git and is intended for separate CyberCampus submission. In Unity, use the `S23` menu to rebuild or recapture the scenes.
+`Recordings/` is git-ignored; its PNGs are for the CyberCampus submission.

@@ -11,7 +11,7 @@ public static class S23SceneBuilder
 {
     private const string Root = "Assets/S23/";
     private const string SourceScene = Root + "PreviousS15/S15_Landscape.unity";
-    private static Material wood, stone, canopyA, canopyB, vine, leaf, combined, toon, outline, vertexColor;
+    private static Material wood, stone, vine, leaf, combined, toon, outline, vertexColor;
 
     [MenuItem("S23/Build all scenes")]
     public static void Build()
@@ -79,8 +79,6 @@ public static class S23SceneBuilder
         foreach (string filename in paths) AssetDatabase.DeleteAsset(Root + filename + ".mat");
         wood = MakeLit(paths[0], new Color(0.43f, 0.27f, 0.16f));
         stone = MakeLit(paths[1], new Color(0.43f, 0.48f, 0.46f));
-        canopyA = MakeLit(paths[2], new Color(0.94f, 0.82f, 0.56f), 0f, 0.17f);
-        canopyB = MakeLit(paths[3], new Color(0.16f, 0.57f, 0.54f), 0f, 0.23f);
         vine = MakeLit(paths[4], new Color(0.07f, 0.22f, 0.13f), 0f, 0.72f);
         leaf = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = paths[5] };
         AssetDatabase.CreateAsset(leaf, Root + paths[5] + ".mat");
@@ -153,10 +151,12 @@ public static class S23SceneBuilder
         Transform roof = FindChild(pavilion.transform, "Pavilion_Roof");
         if (!roof) throw new Exception("Pavilion_Roof not found in FBX hierarchy");
         Bounds roofBounds = roof.GetComponent<Renderer>().bounds;
+        // The canopy reuses the original roof's own material (same shingle texture/colour as the S15 pavilion),
+        // tiled at the same texels-per-metre as the original roof mesh.
+        Material roofMaterial = MakeCanopyRoofMaterial(roof);
         roof.gameObject.SetActive(false);
-        CreateCanopy(pavilion.transform, roofBounds);
+        CreateCanopy(pavilion.transform, roofBounds, roofMaterial);
         CreateVines(bounds, roofBounds);
-        AddGardenFillLight(bounds);
         // Keep the S15 first-person SceneWalker (WASD + mouse) as the camera so the scene can be walked in.
         Camera walkerCamera = GameObject.Find("SceneWalker").GetComponentInChildren<Camera>(true);
         walkerCamera.enabled = true;
@@ -169,6 +169,13 @@ public static class S23SceneBuilder
         shot.transform.position = new Vector3(bounds.center.x + 6.5f, roofBounds.max.y + 4.2f, bounds.center.z - 7.5f);
         shot.transform.LookAt(new Vector3(roofBounds.center.x, roofBounds.center.y - 1.0f, roofBounds.center.z - 0.8f));
         EditorSceneManager.SaveScene(scene, Root + "S23_PavilionVineCanopy.unity");
+        // The copied scene still pointed at S15's LightingData (probes/ambient baked for the S15 scene file),
+        // which Unity does not apply to a different scene -> wrong red/magenta ambient when S23 is opened alone.
+        // Generate S23's own lighting data with the same S15 lighting settings.
+        Lightmapping.lightingDataAsset = null;
+        bool baked = Lightmapping.Bake();
+        EditorSceneManager.SaveScene(scene);
+        Debug.Log($"S23 lighting generated for its own scene: {baked}, data = {AssetDatabase.GetAssetPath(Lightmapping.lightingDataAsset)}");
         Debug.Log($"S23 Pavilion bounds {bounds}, original roof {roofBounds}; original roof disabled and four double-sided bilinear panels installed.");
     }
 
@@ -183,7 +190,27 @@ public static class S23SceneBuilder
         return null;
     }
 
-    private static void CreateCanopy(Transform pavilion, Bounds roofBounds)
+    private static Material MakeCanopyRoofMaterial(Transform roof)
+    {
+        const string path = Root + "Mat_S23_CanopyRoof.mat";
+        AssetDatabase.DeleteAsset(path);
+        Material source = roof.GetComponent<Renderer>().sharedMaterial;
+        var material = new Material(source) { name = "Mat_S23_CanopyRoof" };
+        Mesh mesh = roof.GetComponent<MeshFilter>().sharedMesh;
+        Vector2 uvMin = new Vector2(float.MaxValue, float.MaxValue), uvMax = new Vector2(float.MinValue, float.MinValue);
+        foreach (Vector2 uv in mesh.uv) { uvMin = Vector2.Min(uvMin, uv); uvMax = Vector2.Max(uvMax, uv); }
+        Bounds b = roof.GetComponent<Renderer>().bounds;
+        // one canopy patch spans half the roof in x and z
+        Vector2 tiling = new Vector2((uvMax.x - uvMin.x) * 0.5f, (uvMax.y - uvMin.y) * 0.5f);
+        tiling = Vector2.Max(tiling, Vector2.one);
+        if (material.HasProperty("_BaseMap")) material.SetTextureScale("_BaseMap", tiling);
+        if (material.HasProperty("_MainTex")) material.SetTextureScale("_MainTex", tiling);
+        AssetDatabase.CreateAsset(material, path);
+        Debug.Log($"S23 canopy uses roof material '{source.name}' ({source.shader.name}), roof uv span {uvMax - uvMin}, tiling {tiling}, roof size {b.size}");
+        return material;
+    }
+
+    private static void CreateCanopy(Transform pavilion, Bounds roofBounds, Material roofMaterial)
     {
         var group = new GameObject("Roof_Canopy_Bilinear");
         group.transform.SetParent(pavilion, true);
@@ -202,14 +229,14 @@ public static class S23SceneBuilder
             Vector3 p01 = CanopyPoint(x0, z1, cx, cz, edgeY, shoulderY, peakY);
             Vector3 p11 = CanopyPoint(x1, z1, cx, cz, edgeY, shoulderY, peakY);
             MakePatch($"Canopy_Patch_{ix}_{iz}", group.transform, p00, p10, p01, p11,
-                (ix + iz) % 2 == 0 ? canopyA : canopyB, 20, 20);
+                roofMaterial, 20, 20);
         }
         var finial = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         finial.name = "Canopy_CentreFinial";
         finial.transform.SetParent(group.transform, true);
         finial.transform.position = new Vector3(cx, peakY + 0.07f, cz);
         finial.transform.localScale = Vector3.one * Mathf.Max(0.15f, roofBounds.size.x * 0.045f);
-        finial.GetComponent<Renderer>().sharedMaterial = wood;
+        finial.GetComponent<Renderer>().sharedMaterial = roofMaterial;
     }
 
     private static Vector3 CanopyPoint(float x, float z, float cx, float cz, float edge, float shoulder, float peak)
@@ -277,12 +304,12 @@ public static class S23SceneBuilder
             // A warm garden lantern beside each vine so the lit PBR leaves read at night.
             var lampObject = new GameObject($"S23_VineLantern_{depth}_{side}", typeof(Light));
             lampObject.transform.SetParent(group.transform, true);
-            lampObject.transform.position = root + facing * 1.0f + Vector3.up * (baseY + h * 0.5f);
+            lampObject.transform.position = root + facing * 0.55f + Vector3.up * (baseY + h * 0.5f);
             var lamp = lampObject.GetComponent<Light>();
             lamp.type = LightType.Point;
-            lamp.color = new Color(1f, 0.93f, 0.78f);
-            lamp.intensity = 3.4f;
-            lamp.range = 3.4f;
+            lamp.color = new Color(1f, 0.65f, 0.36f);   // same warm tone as the S15 pavilion lamps
+            lamp.intensity = 1.1f;
+            lamp.range = 1.6f;
             lamp.shadows = LightShadows.None;
 
             var rng = new System.Random(23 + vineIndex++);
@@ -404,22 +431,6 @@ public static class S23SceneBuilder
         light.shadows = LightShadows.Soft;
         lightObject.transform.rotation = Quaternion.Euler(46f, -32f, 0f);
         RenderSettings.ambientLight = new Color(0.43f, 0.51f, 0.51f);
-    }
-
-    private static void AddGardenFillLight(Bounds pavilion)
-    {
-        for (int side = -1; side <= 1; side += 2)
-        {
-            var lightObject = new GameObject($"S23_Vine_Fill_Light_{side}", typeof(Light));
-            var light = lightObject.GetComponent<Light>();
-            light.type = LightType.Point;
-            light.color = new Color(0.79f, 0.91f, 0.67f);
-            light.intensity = 4f;
-            light.range = Mathf.Max(5f, pavilion.extents.x * 1.9f);
-            light.shadows = LightShadows.None;
-            lightObject.transform.position = pavilion.center + new Vector3(side * pavilion.extents.x * 0.6f,
-                pavilion.extents.y * 0.42f, -pavilion.extents.z * 0.9f);
-        }
     }
 
     private static void CreateCamera(string name, Vector3 position, Vector3 lookAt, float size)

@@ -120,6 +120,7 @@ public class S23WalkthroughDriver : MonoBehaviour
         RenderTexture previous = camera.targetTexture;
         camera.targetTexture = rt;
         camera.aspect = (float)w / h;
+        camera.Render();   // warm-up: URP's first frame after a scene load uses stale light/probe data (red cast)
         camera.Render();
         RenderTexture.active = rt;
         var tex = new Texture2D(w, h, TextureFormat.RGB24, false);

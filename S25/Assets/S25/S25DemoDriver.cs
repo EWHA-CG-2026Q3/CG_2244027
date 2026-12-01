@@ -49,6 +49,7 @@ public class S25DemoDriver : MonoBehaviour
         originalMat.SetFloat("_Opacity", 0.5f);
         missionsMat.SetFloat("_Opacity", 0.5f);
         recording = !liveDemo;
+        if (liveDemo) { Debug.Log("S25 live demo: starts in 10 s"); yield return new WaitForSeconds(10f); }
         Vector2[] hits = { new Vector2(0.42f, 0.62f), new Vector2(0.6f, 0.42f), new Vector2(0.5f, 0.75f), new Vector2(0.36f, 0.4f) };
         // 0-9 s: original shield, three clicks
         yield return Wait(1.0f); ClickScreen(hits[0]); yield return Wait(2.6f); ClickScreen(hits[1]); yield return Wait(2.6f); ClickScreen(hits[2]); yield return Wait(2.8f);

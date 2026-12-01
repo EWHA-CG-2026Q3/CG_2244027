@@ -30,7 +30,20 @@ public static class S25Capture
         SessionState.SetBool(Pending, true);
         SessionState.SetBool(Quit, false);
         Selection.activeObject = AssetDatabase.LoadAssetAtPath<Material>("Assets/S25/Mat_S25_Shield_Missions.mat");
+        ShowInspector();
         EditorApplication.isPlaying = true;
+    }
+
+    // This project's layout has only the Game view, so open an Inspector window on the right side of the screen
+    static void ShowInspector()
+    {
+        var type = typeof(Editor).Assembly.GetType("UnityEditor.InspectorWindow");
+        var window = EditorWindow.GetWindow(type, false, "Inspector", true);
+        Rect screen = new Rect(0, 0, Screen.currentResolution.width / EditorGUIUtility.pixelsPerPoint, Screen.currentResolution.height / EditorGUIUtility.pixelsPerPoint);
+        if (window.position.width < 300f || window.position.x < screen.width * 0.5f)
+            window.position = new Rect(screen.width - 430f, 140f, 400f, 640f);
+        window.Show();
+        window.Focus();
     }
 
     static void Begin(bool quit)
@@ -56,7 +69,7 @@ public static class S25Capture
             d.outputFolder = Output;
             d.liveDemo = SessionState.GetBool("S25.Live", false);
             SessionState.SetBool("S25.Live", false);
-            if (d.liveDemo) Selection.activeObject = AssetDatabase.LoadAssetAtPath<Material>("Assets/S25/Mat_S25_Shield_Missions.mat");
+            if (d.liveDemo) { Selection.activeObject = AssetDatabase.LoadAssetAtPath<Material>("Assets/S25/Mat_S25_Shield_Missions.mat"); ShowInspector(); }
             d.originalMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/S25/Mat_S25_Shield_Original.mat");
             d.missionsMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/S25/Mat_S25_Shield_Missions.mat");
         }

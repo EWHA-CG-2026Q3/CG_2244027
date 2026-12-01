@@ -31,7 +31,7 @@ public static class S26Builder
         Material roof = MakeLit("Mat_S26_Roof", new Color(0.36f, 0.22f, 0.13f));
         Material stone = MakeLit("Mat_S26_Pyramid", new Color(0.62f, 0.62f, 0.64f));
         Material gem = MakeLit("Mat_S26_Diamond", new Color(0.35f, 0.70f, 0.92f), 0.2f, 0.85f);
-        Material cup = MakeLit("Mat_S26_Cup", new Color(0.30f, 0.66f, 0.36f), 0f, 0.55f);
+        Material cup = MakeLit("Mat_S26_Cup", new Color(0.40f, 0.68f, 0.45f), 0f, 0.4f);
 
         float top = GameObject.Find("Tabletop").GetComponent<Collider>().bounds.max.y;
         var group = new GameObject("S26_ProBuilder_Shapes");
@@ -118,14 +118,15 @@ public static class S26Builder
 
     static ProBuilderMesh Cup(Vector3 pos, Material mat)
     {
-        const float R = 0.4f, H = 1f;
-        var pb = ShapeGenerator.GenerateCylinder(PivotLocation.Center, 20, R, H, 0);
+        // thin-walled, smooth cup like the class example: more sides + height cuts so the curve reads smooth
+        const float R = 0.46f, H = 1f;
+        var pb = ShapeGenerator.GenerateCylinder(PivotLocation.Center, 32, R, H, 4);
         Setup(pb, "PB_Cup", pos, mat);
-        BowlFromCylinder(pb, R, H, rimInset: 0.85f, depth: 0.82f, bevel: 0.012f, footInset: 0.85f, footHeight: 0.04f);
-        // narrower toward the base (like scaling the bottom ring smaller), inner and outer walls together
-        Taper(pb, 0.72f);
+        BowlFromCylinder(pb, R, H, rimInset: 0.92f, depth: 0.9f, bevel: 0.02f, footInset: 0.8f, footHeight: 0f);
+        // rounded base: the wall pulls in faster near the bottom (inner and outer walls together)
+        Taper(pb, 0.62f, 0.5f);
         // smoothing: outer body 1, inner wall 2, rim / bevel / bottom none
-        ApplySmoothing(pb, R * 0.85f);
+        ApplySmoothing(pb, R * 0.92f);
         Finish(pb);
         return pb;
     }
@@ -168,14 +169,21 @@ public static class S26Builder
         Debug.Log($"S26 bowl {pb.name}: bevelled rim loop of {rimOuter.Count} edges, faces {pb.faceCount}, vertices {pb.vertexCount}");
     }
 
+    static float s_topY;
     static void ApplySmoothing(ProBuilderMesh pb, float innerRadius)
     {
+        s_topY = pb.positions.Max(p => p.y);
         foreach (Face f in pb.faces)
         {
             Vector3 n = PBMath.Normal(pb, f), c = Center(pb, f);
             float r = new Vector2(c.x, c.z).magnitude;
             f.smoothingGroup = 0;   // no smoothing group
-            if (Mathf.Abs(n.y) > 0.5f) continue;                       // rim top, bevel, floors stay angular
+            if (Mathf.Abs(n.y) > 0.5f)
+            {
+                // rim top + bevel ring: its own group, smooth around the ring but separate from the walls
+                if (n.y > 0.5f && c.y > s_topY - 0.06f) f.smoothingGroup = 3;
+                continue;                                                // floors stay angular
+            }
             // outer body faces point away from the axis, inner wall faces point toward it
             f.smoothingGroup = Vector3.Dot(n, new Vector3(c.x, 0f, c.z)) > 0f ? 1 : 2;
         }
@@ -282,7 +290,14 @@ public static class S26Builder
         BuildLandscape();
         BuildPractice();
         BuildAndCaptureGameOnly();
-
+        CaptureGameObjects();
+        // close-up check of the cup
+        Camera eye = GameObject.Find("SceneWalker").GetComponentInChildren<Camera>(true);
+        Bounds cb = GameObject.Find("PB_Cup").GetComponent<Renderer>().bounds;
+        eye.fieldOfView = 40f;
+        eye.transform.position = cb.center + new Vector3(0.05f, 0.22f, -0.42f);
+        eye.transform.rotation = Quaternion.LookRotation(cb.center - eye.transform.position, Vector3.up);
+        CaptureCamera(eye, Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Recordings", "S26_Cup_Preview.png")));
     }
 
     public static void BuildAndCaptureGameOnly()
@@ -399,12 +414,13 @@ public static class S26Builder
         return s / f.distinctIndexes.Count;
     }
 
-    static void Taper(ProBuilderMesh pb, float bottomScale)
+    static void Taper(ProBuilderMesh pb, float bottomScale, float curve = 1f)
     {
         float min = pb.positions.Min(p => p.y), max = pb.positions.Max(p => p.y);
         pb.positions = pb.positions.Select(p =>
         {
-            float k = Mathf.Lerp(bottomScale, 1f, (p.y - min) / (max - min));
+            float t = Mathf.Pow((p.y - min) / (max - min), curve);   // curve < 1: rounded base
+            float k = Mathf.Lerp(bottomScale, 1f, t);
             return new Vector3(p.x * k, p.y, p.z * k);
         }).ToList();
         Finish(pb);

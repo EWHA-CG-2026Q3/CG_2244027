@@ -110,15 +110,18 @@ public static class S27VfxBuilder
     // ---------- scene ----------
     static void BuildScene()
     {
-        var scene = EditorSceneManager.OpenScene("Assets/S26/S26_Landscape.unity");
+        // the S26 ProBuilder scene: pavilion table with last week's cup, house, pyramid, diamond and PB fire bowl
+        var scene = EditorSceneManager.OpenScene("Assets/S26/S26_ProBuilder.unity");
         EditorSceneManager.SaveScene(scene, Root + "S27_Landscape.unity", false);
         scene = EditorSceneManager.OpenScene(Root + "S27_Landscape.unity");
-        // pavilion floor centre, under the canopy
-        Bounds roof = GameObject.Find("Roof_Canopy_Bilinear").GetComponentsInChildren<Renderer>()
-            .Aggregate(new Bounds(), (b, r) => b.size == Vector3.zero ? r.bounds : Enc(b, r.bounds));
-        float floorY = 0.94f;
-        if (Physics.Raycast(new Vector3(roof.center.x, roof.min.y - 0.2f, roof.center.z - 0.9f), Vector3.down, out RaycastHit hit, 5f)) floorY = hit.point.y;
-        var centre = new Vector3(roof.center.x, floorY, roof.center.z - 0.9f);
+        // on the pavilion floor right beside the cup: the 3 m spawn box (centre 1.5 m up) then wraps the table and cup
+        Bounds cup = GameObject.Find("PB_Cup").GetComponent<Renderer>().bounds;
+        Vector3 beside = new Vector3(cup.center.x - 0.35f, 0f, cup.center.z - 0.1f);
+        float floorY = 0.86f;
+        if (Physics.Raycast(beside + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 5f, ~0, QueryTriggerInteraction.Ignore))
+            floorY = hit.point.y;
+        if (floorY > cup.min.y - 0.3f) floorY = 0.86f;             // hit the table, not the floor
+        var centre = new Vector3(beside.x, floorY, beside.z);
         foreach (var (name, path) in new[] { ("S27_Dust", DustPath), ("S27_Firefly", FireflyPath) })
         {
             var go = new GameObject(name);
@@ -126,7 +129,7 @@ public static class S27VfxBuilder
             go.AddComponent<VisualEffect>().visualEffectAsset = AssetDatabase.LoadAssetAtPath<VisualEffectAsset>(path);
         }
         EditorSceneManager.SaveScene(scene);
-        Debug.Log($"S27 scene: effects at pavilion floor centre {centre}");
+        Debug.Log($"S27 scene (from S26_ProBuilder): effects beside the cup at {centre}, cup {cup.center}");
     }
 
     static Bounds Enc(Bounds a, Bounds b) { a.Encapsulate(b); return a; }

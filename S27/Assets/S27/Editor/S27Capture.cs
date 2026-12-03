@@ -49,11 +49,11 @@ public static class S27Capture
             var walker = UnityEngine.Object.FindFirstObjectByType<SceneWalker>();
             walker.enabled = false;
             Camera cam = walker.cameraTransform.GetComponent<Camera>();
-            Vector3 c = GameObject.Find("S27_Firefly").transform.position;     // pavilion floor centre
-            // standing inside the pavilion (front-right corner), looking diagonally across the floor centre
-            cam.fieldOfView = 60f;
-            cam.transform.position = c + new Vector3(1.75f, 1.25f, -1.65f);
-            cam.transform.rotation = Quaternion.LookRotation(c + new Vector3(-0.35f, 1.05f, 0.75f) - cam.transform.position, Vector3.up);
+            // framed on the table: the cup in front, the house / pyramid / diamond and fire bowl behind, particles drifting around
+            Bounds cup = GameObject.Find("PB_Cup").GetComponent<Renderer>().bounds;
+            cam.fieldOfView = 55f;
+            cam.transform.position = cup.center + new Vector3(0.45f, 0.42f, -1.15f);
+            cam.transform.rotation = Quaternion.LookRotation(cup.center + new Vector3(0.2f, 0.12f, 0.25f) - cam.transform.position, Vector3.up);
 
             var settings = ScriptableObject.CreateInstance<RecorderControllerSettings>();
             var movie = ScriptableObject.CreateInstance<MovieRecorderSettings>();

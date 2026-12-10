@@ -1,0 +1,427 @@
+using System.IO;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.ProBuilder;
+using UnityEngine.ProBuilder.MeshOperations;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using PBMath = UnityEngine.ProBuilder.Math;
+
+// Builds Assets/Final/Scenes/Final_AcornClub.unity: the acorn cave club.
+// Characters are NOT created here: DJBooth.djPrefab and CrowdPlacer.crowdPrefabs are left for the user's own prefabs;
+// until then the crowd uses a neutral placeholder figure.
+public static class FinalClubBuilder
+{
+    const string F = "Assets/Final/";
+    const string ScenePath = F + "Scenes/Final_AcornClub.unity";
+
+    [MenuItem("Final/Build Acorn Club scene")]
+    public static void Build()
+    {
+        EnsureDecalFeature();
+        var textures = MakeStoneTextures();
+        var mats = MakeMaterials(textures);
+        var hatPrefab = MakeAcornPrefab("Final_AcornCap", AcornParts.Part.Cap, mats.cap, 0.5f);
+        var nutPrefab = MakeAcornPrefab("Final_AcornNut", AcornParts.Part.Nut, mats.nut, 0.5f);
+        var placeholder = MakePlaceholder(mats.placeholder);
+        var profile = MakeProfile();
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+        // --- environment ---
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogDensity = 0.028f;
+        RenderSettings.fogColor = new Color(0.17f, 0.14f, 0.21f);
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = new Color(0.42f, 0.38f, 0.48f);
+
+        var cave = new GameObject("Cave", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider), typeof(CaveSurface));
+        cave.GetComponent<MeshRenderer>().sharedMaterial = mats.rock;
+        cave.GetComponent<CaveSurface>().Build();
+
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        floor.name = "Cave_Floor";
+        floor.transform.localScale = new Vector3(20f, 0.05f, 20f);
+        floor.transform.position = new Vector3(0f, -0.05f, 0f);
+        floor.GetComponent<Renderer>().sharedMaterial = mats.floor;
+        Object.DestroyImmediate(floor.GetComponent<CapsuleCollider>());
+        var fc = floor.AddComponent<BoxCollider>(); fc.size = new Vector3(1f, 2f, 1f); fc.center = new Vector3(0f, -0.5f, 0f);
+
+        // --- stage + booth + acorn ---
+        var stage = new GameObject("DJ_Stage", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider), typeof(TieredStage));
+        stage.transform.position = new Vector3(0f, 0f, 4.6f);
+        stage.GetComponent<MeshRenderer>().sharedMaterial = mats.stage;
+        var tiered = stage.GetComponent<TieredStage>(); tiered.Build();
+        float stageTop = tiered.TopHeight;
+
+        var booth = MakeBooth(mats.booth);
+        booth.transform.position = new Vector3(0f, stageTop, 4.0f);
+
+        var stand = new GameObject("DJ_StandPoint").transform;
+        stand.position = new Vector3(0f, stageTop, 4.75f);
+        stand.rotation = Quaternion.Euler(0f, 180f, 0f);            // faces the crowd (-z)
+        var acorn = ((GameObject)PrefabUtility.InstantiatePrefab(nutPrefab)).transform;
+        acorn.name = "DJ_Acorn";
+        acorn.localScale = Vector3.one * 0.5f;
+
+        var musicGo = new GameObject("Club_Music", typeof(AudioSource), typeof(ClubMusic));
+        musicGo.transform.position = stand.position;
+        var music = musicGo.GetComponent<ClubMusic>();
+
+        // --- player ---
+        var walker = new GameObject("SceneWalker");
+        walker.transform.position = new Vector3(0f, 1.05f, -6.5f);
+        var cc = walker.AddComponent<CharacterController>(); cc.radius = 0.3f; cc.height = 1.6f; cc.center = new Vector3(0f, -0.2f, 0f);
+        var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener), typeof(UniversalAdditionalCameraData));
+        camGo.tag = "MainCamera";
+        camGo.transform.SetParent(walker.transform, false);
+        camGo.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+        var cam = camGo.GetComponent<Camera>();
+        cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = RenderSettings.fogColor; cam.fieldOfView = 62f;
+        camGo.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+        var sw = walker.AddComponent<SceneWalker>(); sw.cameraTransform = camGo.transform; sw.moveSpeed = 1.6f;
+
+        var dj = booth.AddComponent<DJBooth>();
+        dj.standPoint = stand; dj.acorn = acorn; dj.music = music; dj.player = walker.transform;
+        dj.handsCentre = new Vector3(0f, 0.55f, -0.25f);
+
+        // --- crowd (placeholders until the user's prefabs are assigned) ---
+        var crowd = new GameObject("Crowd").AddComponent<CrowdPlacer>();
+        crowd.transform.position = new Vector3(0f, 0f, 1.4f);
+        crowd.placeholder = placeholder; crowd.faceTarget = stand;
+        crowd.Rebuild();
+        // costume template on the crowd root: users copy it onto their prefab (hat = acorn cap, grey body)
+        var costumeNote = new GameObject("Costume_Template").AddComponent<Costume>();
+        costumeNote.hatPrefab = hatPrefab; costumeNote.tintBody = true;
+        costumeNote.gameObject.SetActive(false);
+
+        // --- lights ---
+        var moon = new GameObject("Cave_KeyLight", typeof(Light)).GetComponent<Light>();
+        moon.type = LightType.Directional; moon.color = new Color(0.75f, 0.8f, 1f); moon.intensity = 1.5f;
+        moon.transform.rotation = Quaternion.Euler(55f, -30f, 0f); moon.shadows = LightShadows.Soft;
+        var warm = new GameObject("Stage_WarmLight", typeof(Light)).GetComponent<Light>();
+        warm.type = LightType.Point; warm.color = new Color(1f, 0.62f, 0.3f); warm.intensity = 30f; warm.range = 12f;
+        warm.transform.position = new Vector3(0f, stageTop + 2.2f, 4.2f);
+        for (int i = 0; i < 4; i++)
+        {
+            float a = Mathf.Lerp(-55f, 55f, i / 3f) * Mathf.Deg2Rad;
+            MakeLightRig($"MovingLight_{i}", new Vector3(Mathf.Sin(a) * 6.2f, 4.6f, 3.5f + Mathf.Cos(a) * 1.2f), music, mats.metal, i * 1.3f,
+                         i % 2 == 0 ? new Color(0.35f, 0.75f, 1f) : new Color(1f, 0.35f, 0.75f));
+        }
+
+        var boothGlow = new GameObject("Booth_FrontGlow", typeof(Light)).GetComponent<Light>();
+        boothGlow.type = LightType.Point; boothGlow.color = new Color(1f, 0.7f, 0.45f); boothGlow.intensity = 5f; boothGlow.range = 3.5f;
+        boothGlow.transform.position = new Vector3(0f, stageTop + 1.1f, 3.0f);
+        for (int i = 0; i < 3; i++)
+        {
+            var fill = new GameObject($"Cave_FillLight_{i}", typeof(Light)).GetComponent<Light>();
+            fill.type = LightType.Point; fill.range = 11f; fill.intensity = 10f; fill.shadows = LightShadows.None;
+            fill.color = i == 1 ? new Color(1f, 0.75f, 0.5f) : new Color(0.6f, 0.7f, 1f);
+            float a = (i - 1) * 1.9f;
+            fill.transform.position = new Vector3(Mathf.Sin(a) * 5f, 3.6f, -Mathf.Cos(a) * 3.5f);
+        }
+
+        // --- decal: glowing acorn-ring pattern on the floor in front of the stage ---
+        var decalTex = MakeDecalTexture();
+        var decalMat = new Material(Shader.Find("Shader Graphs/Decal")) { name = "Final_FloorDecal" };
+        decalMat.SetTexture("Base_Map", decalTex);
+        Save(decalMat);
+        var decal = new GameObject("Floor_Decal_AcornRings").AddComponent<DecalProjector>();
+        decal.material = decalMat;
+        decal.size = new Vector3(3.6f, 3.6f, 0.6f);
+        decal.transform.position = new Vector3(0f, 0.2f, 1.2f);
+        decal.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+
+        // --- VFX: sparkle confetti falling from the cave ceiling ---
+        FinalVfxBuilder.Build();
+        var vfx = new GameObject("VFX_AcornSparkle").AddComponent<UnityEngine.VFX.VisualEffect>();
+        vfx.visualEffectAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.VFX.VisualEffectAsset>(FinalVfxBuilder.Path_);
+        vfx.transform.position = new Vector3(0f, 0f, 2f);
+
+        // --- camera path (spline) ---
+        var pathGo = new GameObject("Camera_Path");
+        var container = pathGo.AddComponent<UnityEngine.Splines.SplineContainer>();
+        var spline = new UnityEngine.Splines.Spline();
+        Vector3[] knots = {
+            new Vector3(0f, 1.7f, -7.2f), new Vector3(0f, 1.6f, -3.0f), new Vector3(-2.4f, 2.1f, 1.0f),
+            new Vector3(-3.4f, 2.6f, 4.8f), new Vector3(0f, 3.4f, 7.4f), new Vector3(3.4f, 2.6f, 4.6f),
+            new Vector3(3.6f, 2.2f, -0.5f), new Vector3(2.2f, 4.2f, -5.5f) };
+        foreach (var k in knots) spline.Add(new Unity.Mathematics.float3(k.x, k.y, k.z), UnityEngine.Splines.TangentMode.AutoSmooth);
+        spline.Closed = true;
+        container.Spline = spline;
+        var pathCamGo = new GameObject("Path Camera", typeof(Camera), typeof(UniversalAdditionalCameraData));
+        var pathCam = pathCamGo.GetComponent<Camera>();
+        pathCam.clearFlags = CameraClearFlags.SolidColor; pathCam.backgroundColor = RenderSettings.fogColor; pathCam.fieldOfView = 55f; pathCam.enabled = false;
+        pathCamGo.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
+        pathCamGo.transform.position = knots[0];
+        var follower = pathGo.AddComponent<SplineCameraPath>();
+        follower.path = container; follower.pathCamera = pathCam; follower.walkerCamera = cam;
+        follower.lookTargets = new[] { stand, crowd.transform, booth.transform, stand, crowd.transform, decal.transform, stand };
+
+        // --- name tags (L key) ---
+        Tag(cave, "[기말] ⑥ 곡면 메시: 축 둘레로 돌린 울퉁불퉁한 동굴", new Vector3(-4f, 2.2f, 4f));
+        Tag(cave, "[기말] ⑤ 조명 1: 동굴 바위 따뜻한/차가운 두 색 조명", new Vector3(4f, 2.2f, 4f));
+        Tag(stage, "[기말] 코드 메시: 층마다 줄어드는 DJ 무대", new Vector3(0f, 1.2f, -2.2f));
+        Tag(booth, "[기말] ProBuilder 메시: DJ 부스", new Vector3(0f, 1.6f, 0f));
+        Tag(GameObject.Find("MovingLight_0"), "[중간] ④ 변환: 무빙 라이트 Yaw/Pitch 행렬", new Vector3(0f, -0.6f, 0f));
+        Tag(stand.gameObject, "[기말] ⑤ 조명 2: 펠트 인형 Half Lambert + 림", new Vector3(0f, 2.1f, 0f));
+        Tag(acorn.gameObject, "[중간] ① 반복문 메시: 도토리 (회전체)", new Vector3(0f, 0.5f, 0f));
+        Tag(decal.gameObject, "[기말] 심화 데칼: 도토리 고리 바닥 무늬", new Vector3(0f, 0.6f, 0f));
+        Tag(vfx.gameObject, "[기말] 심화 VFX: 반짝이 꽃가루", new Vector3(0f, 3.8f, 0f));
+        Tag(pathGo, "[기말] ⑥ 카메라 경로: 클럽 일주 (C 키)", new Vector3(0f, 1.9f, -7.2f));
+
+        // --- post-processing ---
+        var volume = new GameObject("Final_Volume", typeof(Volume)).GetComponent<Volume>();
+        volume.isGlobal = true; volume.sharedProfile = profile;
+
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.SaveAssets();
+        Debug.Log("Final club scene built: " + ScenePath);
+    }
+
+    // ---------- pieces ----------
+
+    static void Tag(GameObject go, string label, Vector3 offset)
+    {
+        var t = go.AddComponent<NameTag>(); t.label = label; t.offset = offset;
+    }
+
+    static Texture2D MakeDecalTexture()
+    {
+        // concentric glowing rings with acorn-shaped notches, transparent between the lines
+        const int N = 512;
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++)
+        {
+            Vector2 p = new Vector2(x, y) / N * 2f - Vector2.one;
+            float r = p.magnitude, a = Mathf.Atan2(p.y, p.x);
+            float rings = Mathf.Max(Mathf.Exp(-Mathf.Pow((r - 0.85f) * 40f, 2f)), Mathf.Exp(-Mathf.Pow((r - 0.55f) * 50f, 2f)));
+            float notches = Mathf.Exp(-Mathf.Pow((r - 0.7f) * 18f, 2f)) * Mathf.Pow(Mathf.Max(0f, Mathf.Cos(a * 8f)), 12f);
+            float alpha = Mathf.Clamp01(rings + notches) * (r < 0.98f ? 1f : 0f);
+            Color c = Color.Lerp(new Color(1f, 0.7f, 0.25f), new Color(0.4f, 0.85f, 1f), Mathf.Sin(a * 4f) * 0.5f + 0.5f);
+            c.a = alpha;
+            tex.SetPixel(x, y, c);
+        }
+        tex.Apply();
+        string path = F + "Textures/Final_Decal_AcornRings.png";
+        File.WriteAllBytes(path, tex.EncodeToPNG());
+        AssetDatabase.ImportAsset(path);
+        var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+        imp.alphaIsTransparency = true; imp.wrapMode = TextureWrapMode.Clamp; imp.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+    }
+
+    static void EnsureDecalFeature()
+    {
+        foreach (string path in new[] { "Assets/Settings/PC_Renderer.asset", "Assets/Settings/Mobile_Renderer.asset" })
+        {
+            var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>(path);
+            if (data == null) continue;
+            var feature = data.rendererFeatures.OfType<DecalRendererFeature>().FirstOrDefault();
+            if (feature == null)
+            {
+                feature = ScriptableObject.CreateInstance<DecalRendererFeature>();
+                feature.name = "DecalRendererFeature";
+                AssetDatabase.AddObjectToAsset(feature, data);
+                data.rendererFeatures.Add(feature);
+            }
+            var so = new SerializedObject(feature);
+            so.FindProperty("m_Settings.technique").intValue = 1;
+            so.FindProperty("m_Settings.dBufferSettings.surfaceData").intValue = 2;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            data.SetDirty(); EditorUtility.SetDirty(data);
+        }
+        AssetDatabase.SaveAssets();
+    }
+
+    static void MakeLightRig(string name, Vector3 pos, ClubMusic music, Material metal, float phase, Color color)
+    {
+        var root = new GameObject(name).transform;
+        root.position = pos;
+        root.rotation = Quaternion.LookRotation(new Vector3(-pos.x, 0f, -pos.z + 1f).normalized == Vector3.zero ? Vector3.back : new Vector3(-pos.x, 0f, 1.5f - pos.z).normalized);
+        var baseMesh = GameObject.CreatePrimitive(PrimitiveType.Cylinder); baseMesh.name = "Base";
+        Object.DestroyImmediate(baseMesh.GetComponent<Collider>());
+        baseMesh.transform.SetParent(root, false); baseMesh.transform.localScale = new Vector3(0.25f, 0.04f, 0.25f);
+        baseMesh.GetComponent<Renderer>().sharedMaterial = metal;
+        var yoke = new GameObject("Yoke").transform; yoke.SetParent(root, false);
+        var head = GameObject.CreatePrimitive(PrimitiveType.Cylinder); head.name = "Head";
+        Object.DestroyImmediate(head.GetComponent<Collider>());
+        head.transform.SetParent(yoke, false); head.transform.localScale = new Vector3(0.18f, 0.12f, 0.18f);
+        head.GetComponent<Renderer>().sharedMaterial = metal;
+        var spot = new GameObject("Spot", typeof(Light)).GetComponent<Light>();
+        spot.transform.SetParent(head.transform, false); spot.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        spot.type = LightType.Spot; spot.spotAngle = 32f; spot.range = 18f; spot.color = color; spot.shadows = LightShadows.None;
+        var rig = root.gameObject.AddComponent<MovingLightRig>();
+        rig.yoke = yoke; rig.head = head.transform; rig.spot = spot; rig.music = music; rig.phase = phase; rig.colorA = color;
+    }
+
+    static GameObject MakeBooth(Material mat)
+    {
+        // [기말] ProBuilder 메시: DJ 부스 — one cube, front face extruded into a desk overhang,
+        // top face extruded twice into a mixer riser, back edge raised so the desk slopes toward the DJ.
+        var pb = ShapeGenerator.GenerateCube(PivotLocation.Center, new Vector3(1.6f, 0.9f, 0.6f));
+        pb.gameObject.name = "DJ_Booth_ProBuilder";
+        pb.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        pb.SetMaterial(pb.faces, mat);
+        Face Find(System.Func<Vector3, bool> pick) => pb.faces.First(f => pick(PBMath.Normal(pb, f)));
+        pb.Extrude(new[] { Find(n => n.z > 0.9f) }, ExtrudeMethod.FaceNormal, 0.18f);      // 1: desk front lip
+        pb.ToMesh(); pb.Refresh();
+        Face top = pb.faces.Where(f => PBMath.Normal(pb, f).y > 0.9f).OrderBy(f => f.distinctIndexes.Average(i => pb.positions[i].z)).First();
+        pb.Extrude(new[] { top }, ExtrudeMethod.FaceNormal, 0.12f);                         // 2: mixer riser
+        pb.ToMesh(); pb.Refresh();
+        Face riser = pb.faces.Where(f => PBMath.Normal(pb, f).y > 0.9f).OrderByDescending(f => f.distinctIndexes.Average(i => pb.positions[i].y)).First();
+        pb.Extrude(new[] { riser }, ExtrudeMethod.FaceNormal, 0.06f);                       // 3: deck top
+        pb.ToMesh(); pb.Refresh();
+        // slope: lift the vertices on the back (-z) top edge a little
+        float maxY = pb.positions.Max(p => p.y);
+        var back = Enumerable.Range(0, pb.positions.Count).Where(i => pb.positions[i].y > maxY - 0.01f && pb.positions[i].z < 0f).ToArray();
+        if (back.Length > 0) pb.TranslateVertices(back, new Vector3(0f, 0.08f, 0f));
+        pb.ToMesh(); pb.Refresh();
+        var mc = pb.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = pb.GetComponent<MeshFilter>().sharedMesh;
+        pb.transform.Translate(0f, 0.45f, 0f);
+        var root = new GameObject("DJ_Booth");
+        pb.transform.SetParent(root.transform, false);
+        return root;
+    }
+
+    static GameObject MakeAcornPrefab(string name, AcornParts.Part part, Material mat, float radius)
+    {
+        var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer), typeof(AcornParts));
+        var ap = go.GetComponent<AcornParts>(); ap.part = part; ap.radius = radius; ap.Build();
+        // persist the mesh as an asset so prefab instances share it
+        string meshPath = F + "Meshes/" + name + ".asset";
+        AssetDatabase.DeleteAsset(meshPath);
+        var mesh = Object.Instantiate(go.GetComponent<MeshFilter>().sharedMesh); mesh.name = name;
+        AssetDatabase.CreateAsset(mesh, meshPath);
+        go.GetComponent<MeshFilter>().sharedMesh = mesh;
+        go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        Object.DestroyImmediate(ap);
+        var prefab = PrefabUtility.SaveAsPrefabAsset(go, F + "Prefabs/" + name + ".prefab");
+        Object.DestroyImmediate(go);
+        return prefab;
+    }
+
+    static GameObject MakePlaceholder(Material mat)
+    {
+        // neutral slot marker: a plain capsule with a small arrow nub showing which way it faces
+        var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+        go.name = "Crowd_Placeholder";
+        Object.DestroyImmediate(go.GetComponent<Collider>());
+        go.transform.localScale = new Vector3(0.5f, 0.45f, 0.5f);
+        go.GetComponent<Renderer>().sharedMaterial = mat;
+        var root = new GameObject("Crowd_Placeholder");
+        go.transform.SetParent(root.transform, false); go.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+        var nub = GameObject.CreatePrimitive(PrimitiveType.Cube); Object.DestroyImmediate(nub.GetComponent<Collider>());
+        nub.transform.SetParent(root.transform, false); nub.transform.localPosition = new Vector3(0f, 0.55f, 0.24f); nub.transform.localScale = Vector3.one * 0.08f;
+        nub.GetComponent<Renderer>().sharedMaterial = mat;
+        var prefab = PrefabUtility.SaveAsPrefabAsset(root, F + "Prefabs/Crowd_Placeholder.prefab");
+        Object.DestroyImmediate(root);
+        return prefab;
+    }
+
+    struct Mats { public Material rock, floor, stage, booth, metal, cap, nut, placeholder; }
+
+    static Mats MakeMaterials((Texture2D albedo, Texture2D normal, Texture2D ao) t)
+    {
+        Material Lit(string n, Color c, float smooth = 0.3f, float metal = 0f)
+        {
+            var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = n };
+            m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
+            return Save(m);
+        }
+        var rock = new Material(Shader.Find("Final/CaveRock")) { name = "Final_CaveRock" };
+        rock.SetTexture("_BaseMap", t.albedo); rock.SetTexture("_BumpMap", t.normal); rock.SetTextureScale("_BaseMap", new Vector2(1f, 1f));
+        Save(rock);
+        var stage = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Final_StageStone" };
+        stage.SetTexture("_BaseMap", t.albedo); stage.SetTexture("_BumpMap", t.normal); stage.SetTexture("_OcclusionMap", t.ao);
+        stage.EnableKeyword("_NORMALMAP"); stage.EnableKeyword("_OCCLUSIONMAP"); stage.SetFloat("_Smoothness", 0.25f);
+        stage.SetColor("_BaseColor", new Color(0.85f, 0.78f, 0.7f));
+        Save(stage);
+        return new Mats
+        {
+            rock = rock, stage = stage,
+            floor = Lit("Final_CaveFloor", new Color(0.36f, 0.31f, 0.28f), 0.55f),
+            booth = Lit("Final_BoothWood", new Color(0.62f, 0.42f, 0.26f), 0.35f),
+            metal = Lit("Final_LightMetal", new Color(0.15f, 0.15f, 0.17f), 0.7f, 0.8f),
+            cap = Lit("Final_AcornCap", new Color(0.55f, 0.38f, 0.22f), 0.25f),
+            nut = Lit("Final_AcornNut", new Color(0.45f, 0.24f, 0.12f), 0.55f),
+            placeholder = Lit("Final_Placeholder", new Color(0.5f, 0.52f, 0.56f), 0.2f),
+        };
+    }
+
+    static Material Save(Material m)
+    {
+        string p = F + "Materials/" + m.name + ".mat";
+        AssetDatabase.DeleteAsset(p); AssetDatabase.CreateAsset(m, p); return m;
+    }
+
+    // procedural stone set: albedo, normal (from a height field) and occlusion, saved as PNGs
+    static (Texture2D, Texture2D, Texture2D) MakeStoneTextures()
+    {
+        const int N = 256;
+        var h = new float[N, N];
+        for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++)
+        {
+            float u = x / (float)N, v = y / (float)N;
+            // cobbles: distance to nearest of a few jittered cell centres (tiles seamlessly)
+            float best = 9f;
+            for (int cy = -1; cy <= 4; cy++)
+            for (int cx = -1; cx <= 4; cx++)
+            {
+                float jx = Mathf.Repeat(Mathf.Sin(cx * 12.9f + cy * 78.2f) * 43758.5f, 1f), jy = Mathf.Repeat(Mathf.Sin(cx * 39.3f + cy * 11.1f) * 24634.6f, 1f);
+                Vector2 c = new Vector2((cx + jx) / 4f, (cy + jy) / 4f);
+                Vector2 d = new Vector2(Mathf.Repeat(u - c.x + 0.5f, 1f) - 0.5f, Mathf.Repeat(v - c.y + 0.5f, 1f) - 0.5f);
+                best = Mathf.Min(best, d.magnitude);
+            }
+            h[x, y] = Mathf.Clamp01(1f - best * 5.5f) + Mathf.PerlinNoise(u * 24f, v * 24f) * 0.15f;
+        }
+        Texture2D Make(string name, System.Func<int, int, Color> f, bool linear)
+        {
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false, linear);
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) tex.SetPixel(x, y, f(x, y));
+            tex.Apply();
+            string path = F + "Textures/" + name + ".png";
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            AssetDatabase.ImportAsset(path);
+            var imp = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (name.Contains("Normal")) imp.textureType = TextureImporterType.NormalMap;
+            else imp.sRGBTexture = !linear;
+            imp.wrapMode = TextureWrapMode.Repeat;
+            imp.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+        }
+        float H(int x, int y) => h[(x + N) % N, (y + N) % N];
+        var albedo = Make("Final_Stone_Base", (x, y) => Color.Lerp(new Color(0.28f, 0.25f, 0.23f), new Color(0.62f, 0.57f, 0.52f), H(x, y)), false);
+        var normal = Make("Final_Stone_Normal", (x, y) =>
+        {
+            float dx = (H(x + 1, y) - H(x - 1, y)) * 3f, dy = (H(x, y + 1) - H(x, y - 1)) * 3f;
+            Vector3 n = new Vector3(-dx, -dy, 1f).normalized;
+            return new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+        }, true);
+        var ao = Make("Final_Stone_Occlusion", (x, y) => { float a = Mathf.Lerp(0.45f, 1f, H(x, y)); return new Color(a, a, a, 1f); }, true);
+        return (albedo, normal, ao);
+    }
+
+    static VolumeProfile MakeProfile()
+    {
+        string p = F + "Final_Profile.asset";
+        AssetDatabase.DeleteAsset(p);
+        var profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        AssetDatabase.CreateAsset(profile, p);
+        var tone = profile.Add<Tonemapping>(true); tone.mode.Override(TonemappingMode.ACES);
+        var color = profile.Add<ColorAdjustments>(true);
+        color.postExposure.Override(0.9f); color.contrast.Override(18f); color.saturation.Override(12f);
+        color.colorFilter.Override(new Color(1f, 0.93f, 0.97f));
+        var vig = profile.Add<Vignette>(true); vig.intensity.Override(0.38f); vig.smoothness.Override(0.5f); vig.color.Override(new Color(0.05f, 0.02f, 0.08f));
+        var bloom = profile.Add<Bloom>(true); bloom.threshold.Override(1.1f); bloom.intensity.Override(0.6f);
+        foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
+        EditorUtility.SetDirty(profile);
+        AssetDatabase.SaveAssets();
+        return profile;
+    }
+}

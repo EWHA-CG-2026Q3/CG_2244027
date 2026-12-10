@@ -8,10 +8,18 @@ using UnityEngine;
 public class CrowdPlacer : MonoBehaviour
 {
     public GameObject[] crowdPrefabs;
+    [Tooltip("Placed once each, spread evenly around the front ring (rings layout). The other spots use crowdPrefabs.")]
+    public GameObject[] featuredPrefabs;
     public GameObject placeholder;
     public Transform faceTarget;                 // the DJ
-    public enum Layout { Rows, Rings }
-    public Layout layout = Layout.Rings;
+    [System.Serializable] public struct Pair { public GameObject a, b; }
+    [Tooltip("Friends that always stand side by side (placed first, at random spots).")]
+    public Pair[] pairs;
+    public enum Layout { Rows, Rings, Scatter }
+    public Layout layout = Layout.Scatter;
+    [Header("Scatter (random spots between the inner and outer radius, at least minGap apart)")]
+    [Range(0, 120)] public int scatterCount = 27;
+    public float minGap = 1.25f;
     [Header("Rings (DJ in the middle)")]
     [Range(1, 8)] public int rings = 3;
     public float firstRadius = 3.5f, ringGap = 1.45f;
@@ -23,7 +31,7 @@ public class CrowdPlacer : MonoBehaviour
     [Range(2, 20)] public int perRow = 11;
     public float spacing = 1.6f, rowSpacing = 1.3f;   // ~1 m between figures so the walker fits through
     public float aisleHalfWidth = 0.75f;
-    public float scaleJitter = 0.08f, turnJitter = 18f, posJitter = 0.15f;
+    public float scaleJitter = 0f, turnJitter = 18f, posJitter = 0.15f;
     public int seed = 3;
     public bool addColliders = true;
 
@@ -38,6 +46,7 @@ public class CrowdPlacer : MonoBehaviour
         var rng = new System.Random(seed);
         float R() => (float)rng.NextDouble() * 2f - 1f;
         int k = 0;
+        if (layout == Layout.Scatter) { Scatter(R); return; }
         if (layout == Layout.Rings)
         {
             Vector3 aisle = new Vector3(aisleDirection.x, 0f, aisleDirection.z).normalized;
@@ -46,13 +55,23 @@ public class CrowdPlacer : MonoBehaviour
                 float radius = firstRadius + ring * ringGap;
                 int n = Mathf.Max(6, Mathf.FloorToInt(2f * Mathf.PI * radius / spacing));
                 float offset = (ring % 2) * 0.5f / n * Mathf.PI * 2f;          // stagger neighbouring rings
+                var spots = new System.Collections.Generic.List<(Vector3 local, int i)>();
                 for (int i = 0; i < n; i++)
                 {
                     float a = offset + i / (float)n * Mathf.PI * 2f;
                     var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                     if (Vector3.Angle(dir, aisle) < aisleHalfAngle) continue;     // walking gap toward the entrance
-                    var local = dir * (radius + R() * posJitter) + new Vector3(R(), 0f, R()) * posJitter * 0.5f;
-                    Place(local, ring, i, k++, R);
+                    spots.Add((dir * (radius + R() * posJitter) + new Vector3(R(), 0f, R()) * posJitter * 0.5f, i));
+                }
+                int featured = ring == 0 && featuredPrefabs != null ? featuredPrefabs.Length : 0;
+                float step = featured > 0 ? spots.Count / (float)featured : 0f;
+                int next = 0;
+                for (int s = 0; s < spots.Count; s++)
+                {
+                    GameObject special = null;
+                    if (next < featured && s >= Mathf.RoundToInt(next * step + step * 0.5f)) special = featuredPrefabs[next++];
+                    if (special) Place(spots[s].local, ring, spots[s].i, k, R, special);
+                    else Place(spots[s].local, ring, spots[s].i, k++, R);
                 }
             }
             return;
@@ -72,9 +91,61 @@ public class CrowdPlacer : MonoBehaviour
         }
     }
 
-    void Place(Vector3 local, int row, int index, int k, System.Func<float> R)
+    // random layout: pairs first (side by side), then the featured friends in the inner part, then mobs everywhere,
+    // every spot at least minGap from the others and outside the walking aisle
+    void Scatter(System.Func<float> R)
     {
-        GameObject prefab = crowdPrefabs != null && crowdPrefabs.Length > 0 && crowdPrefabs[k % crowdPrefabs.Length]
+        Vector3 aisle = new Vector3(aisleDirection.x, 0f, aisleDirection.z).normalized;
+        float r0 = firstRadius, r1 = firstRadius + (rings - 1) * ringGap + 0.3f;
+        var taken = new System.Collections.Generic.List<Vector3>();
+        bool Free(Vector3 p, float gap)
+        {
+            if (Vector3.Angle(new Vector3(p.x, 0f, p.z), aisle) < aisleHalfAngle) return false;
+            float r = new Vector2(p.x, p.z).magnitude;
+            if (r < r0 - 0.05f || r > r1 + 0.05f) return false;
+            foreach (var q in taken) if ((q - p).sqrMagnitude < gap * gap) return false;
+            return true;
+        }
+        Vector3 Spot(float inner)                                       // inner: share of the band to use (from r0)
+        {
+            float rr = Mathf.Sqrt(Mathf.Lerp(r0 * r0, Mathf.Pow(Mathf.Lerp(r0, r1, inner), 2f), (R() + 1f) * 0.5f));
+            float a = (R() + 1f) * Mathf.PI;
+            return new Vector3(Mathf.Cos(a) * rr, 0f, Mathf.Sin(a) * rr);
+        }
+        int n = 0, k = 0;
+        if (pairs != null)
+            foreach (var pr in pairs)
+                for (int t = 0; t < 400; t++)
+                {
+                    var p = Spot(0.6f);
+                    var side = Vector3.Cross(Vector3.up, p.normalized) * (minGap * 0.4f);   // shoulder to shoulder
+                    Vector3 pa = p - side, pb = p + side;
+                    if (!Free(pa, minGap) || !Free(pb, minGap)) continue;
+                    taken.Add(pa); taken.Add(pb);
+                    if (pr.a) Place(pa, 0, n++, k, R, pr.a);
+                    if (pr.b) Place(pb, 0, n++, k, R, pr.b);
+                    break;
+                }
+        if (featuredPrefabs != null)
+            foreach (var f in featuredPrefabs)
+                for (int t = 0; t < 400; t++)
+                {
+                    var p = Spot(0.6f);
+                    if (!Free(p, minGap)) continue;
+                    taken.Add(p); Place(p, 0, n++, k, R, f); break;
+                }
+        for (int t = 0, placed = 0; placed < scatterCount && t < scatterCount * 60; t++)
+        {
+            var p = Spot(1f);
+            if (!Free(p, minGap)) continue;
+            taken.Add(p); Place(p, 1, n++, k++, R); placed++;
+        }
+    }
+
+    void Place(Vector3 local, int row, int index, int k, System.Func<float> R, GameObject special = null)
+    {
+        GameObject prefab = special ? special
+            : crowdPrefabs != null && crowdPrefabs.Length > 0 && crowdPrefabs[k % crowdPrefabs.Length]
             ? crowdPrefabs[k % crowdPrefabs.Length] : placeholder;
         if (!prefab) return;
         var go = Instantiate(prefab, transform);

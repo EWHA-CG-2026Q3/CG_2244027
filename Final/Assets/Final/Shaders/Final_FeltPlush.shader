@@ -3,7 +3,8 @@
 //  - Half Lambert (N·L * 0.5 + 0.5)^2 so the dark side never goes black,
 //  - a rim term (1 - N·V)^p lit by the club lights' colour, so the fuzzy outline catches the stage light,
 //  - additional (club) lights add the same soft diffuse in their own colour.
-// Also the URP replacement for the Mid project's Built-in felt surface shader.
+// Also the URP replacement for the Mid project's Built-in felt surface shader and its fur shader
+// (vertex-coloured fur strands drawn double-sided: _UseVertexColor = 1, _Cull = Off).
 Shader "Final/FeltPlush"
 {
     Properties
@@ -16,6 +17,8 @@ Shader "Final/FeltPlush"
         _RimPower ("Rim Power", Range(0.5, 8)) = 3
         _RimStrength ("Rim Strength", Range(0, 2)) = 0.6
         _Ambient ("Ambient", Range(0, 1)) = 0.25
+        [Toggle] _UseVertexColor ("Use Vertex Color (fur)", Float) = 0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull", Float) = 2
     }
     SubShader
     {
@@ -23,6 +26,7 @@ Shader "Final/FeltPlush"
         Pass
         {
             Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
@@ -37,11 +41,11 @@ Shader "Final/FeltPlush"
             TEXTURE2D(_MainTex); SAMPLER(sampler_MainTex);
             CBUFFER_START(UnityPerMaterial)
                 float4 _BaseMap_ST; float4 _BaseColor; float4 _Color; float4 _MainTex_ST;
-                float4 _RimColor; float _RimPower; float _RimStrength; float _Ambient;
+                float4 _RimColor; float _RimPower; float _RimStrength; float _Ambient; float _UseVertexColor; float _Cull;
             CBUFFER_END
 
-            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; };
-            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; float fog : TEXCOORD3; };
+            struct Attributes { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; float4 color : COLOR; };
+            struct Varyings { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; float3 positionWS : TEXCOORD1; float3 normalWS : TEXCOORD2; float fog : TEXCOORD3; half3 color : TEXCOORD4; };
 
             Varyings vert(Attributes i)
             {
@@ -51,14 +55,15 @@ Shader "Final/FeltPlush"
                 o.normalWS = TransformObjectToWorldNormal(i.normalOS);
                 o.uv = TRANSFORM_TEX(i.uv, _BaseMap);
                 o.fog = ComputeFogFactor(p.positionCS.z);
+                o.color = lerp(half3(1, 1, 1), i.color.rgb, _UseVertexColor);
                 return o;
             }
 
-            half4 frag(Varyings i) : SV_Target
+            half4 frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
             {
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, i.uv).rgb
-                             * _BaseColor.rgb * _Color.rgb;
-                float3 N = normalize(i.normalWS);
+                             * _BaseColor.rgb * _Color.rgb * i.color;
+                float3 N = normalize(i.normalWS) * (front ? 1 : -1);   // double-sided fur: light the back face too
                 float3 V = normalize(GetWorldSpaceViewDir(i.positionWS));
                 float rim = pow(1 - saturate(dot(N, V)), _RimPower) * _RimStrength;
 

@@ -28,6 +28,14 @@ public static class FinalClubBuilder
         var placeholder = MakePlaceholder(mats.placeholder);
         var profile = MakeProfile();
 
+        // keep the user's character slots across rebuilds (the scene itself is regenerated)
+        GameObject keptDj = null; GameObject[] keptCrowd = null, keptFeatured = null; CrowdPlacer.Pair[] keptPairs = null; Vector3? keptHands = null;
+        if (System.IO.File.Exists(ScenePath))
+        {
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var oldDj = Object.FindFirstObjectByType<DJBooth>(); if (oldDj) { keptDj = oldDj.djPrefab; if (keptDj) keptHands = oldDj.handsCentre; }
+            var oldCrowd = Object.FindFirstObjectByType<CrowdPlacer>(); if (oldCrowd) { keptCrowd = oldCrowd.crowdPrefabs; keptFeatured = oldCrowd.featuredPrefabs; keptPairs = oldCrowd.pairs; }
+        }
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         // --- environment ---
@@ -64,7 +72,7 @@ public static class FinalClubBuilder
         float stageTop = tiered.TopHeight;
 
         var booth = MakeBooth(mats.booth);
-        booth.transform.position = new Vector3(0f, stageTop, -0.55f);
+        booth.transform.SetPositionAndRotation(new Vector3(0f, stageTop, 0.2f), Quaternion.Euler(0f, 180f, 0f));   // at the DJ, facing the crowd (-z)
 
         var stand = new GameObject("DJ_StandPoint").transform;
         stand.position = new Vector3(0f, stageTop, 0.2f);
@@ -76,6 +84,9 @@ public static class FinalClubBuilder
         var musicGo = new GameObject("Club_Music", typeof(AudioSource), typeof(ClubMusic));
         musicGo.transform.position = stand.position;
         var music = musicGo.GetComponent<ClubMusic>();
+        // background song (user-provided, Assets/ThirdParty/Music): 128 BPM, first beat at 0.10 s
+        music.track = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/Music/AcornClub_HouseClub.mp3");
+        if (music.track) { music.bpm = 128f; music.beatOffset = 0.1f; }
 
         // --- player ---
         var walker = new GameObject("SceneWalker");
@@ -91,15 +102,18 @@ public static class FinalClubBuilder
         var sw = walker.AddComponent<SceneWalker>(); sw.cameraTransform = camGo.transform; sw.moveSpeed = 1.6f;
 
         var dj = booth.AddComponent<DJBooth>();
+        dj.djPrefab = keptDj;
         dj.standPoint = stand; dj.acorn = acorn; dj.music = music; dj.player = walker.transform;
-        dj.handsCentre = new Vector3(0f, 0.55f, -0.25f);
+        dj.handsCentre = keptHands ?? new Vector3(0f, 0.55f, -0.25f);
 
         // --- crowd (placeholders until the user's prefabs are assigned) ---
         var crowd = new GameObject("Crowd").AddComponent<CrowdPlacer>();
         crowd.transform.position = Vector3.zero;                   // rings around the stage
         crowd.placeholder = placeholder; crowd.faceTarget = stand;
-        crowd.rings = 3; crowd.firstRadius = 3.5f; crowd.ringGap = 1.45f; crowd.spacing = 1.6f;   // ~1 m gaps to walk between
+        crowd.rings = 3; crowd.firstRadius = 3.1f; crowd.ringGap = 1.6f; crowd.spacing = 1.6f;   // band 3.1–6.6 m around the DJ (stage edge ~2.8 m)
+        crowd.layout = CrowdPlacer.Layout.Scatter; crowd.scatterCount = 27; crowd.minGap = 1.25f; crowd.scaleJitter = 0f;   // random, ~1 m gaps to walk between
         crowd.aisleHalfAngle = 16f;
+        crowd.crowdPrefabs = keptCrowd; crowd.featuredPrefabs = keptFeatured; crowd.pairs = keptPairs;
         crowd.Rebuild();
         // costume template on the crowd root: users copy it onto their prefab (hat = acorn cap, grey body)
         var costumeNote = new GameObject("Costume_Template").AddComponent<Costume>();
@@ -111,7 +125,7 @@ public static class FinalClubBuilder
         moon.type = LightType.Directional; moon.color = new Color(0.75f, 0.8f, 1f); moon.intensity = 0.35f;
         moon.transform.rotation = Quaternion.Euler(55f, -30f, 0f); moon.shadows = LightShadows.Soft;
         var warm = new GameObject("Stage_WarmLight", typeof(Light)).GetComponent<Light>();
-        warm.type = LightType.Point; warm.color = new Color(1f, 0.62f, 0.3f); warm.intensity = 12f; warm.range = 7f;
+        warm.type = LightType.Point; warm.color = new Color(1f, 0.62f, 0.3f); warm.intensity = 5f; warm.range = 7f;
         warm.transform.position = new Vector3(0f, stageTop + 2.4f, 0f);
         var beamMesh = MakeBeamMesh(32f, 9f);
         var beamMat = new Material(Shader.Find("Final/LightBeam")) { name = "Final_LightBeam" }; Save(beamMat);
@@ -187,7 +201,7 @@ public static class FinalClubBuilder
         Tag(cave, "[기말] ⑥ 곡면 메시: 축 둘레로 돌린 울퉁불퉁한 동굴", new Vector3(-4f, 2.2f, 4f));
         Tag(cave, "[기말] ⑤ 조명 1: 동굴 바위 따뜻한/차가운 두 색 조명", new Vector3(4f, 2.2f, 4f));
         Tag(stage, "[기말] 코드 메시: 층마다 줄어드는 DJ 무대", new Vector3(0f, 0.6f, -2.8f));
-        Tag(booth, "[기말] ProBuilder 메시: DJ 부스", new Vector3(0f, 1.6f, 0f));
+        Tag(booth.transform.Find("DJ_Seat_ProBuilder").gameObject, "[기말] ProBuilder 메시: DJ 의자", new Vector3(0f, 1.6f, 0f));
         Tag(GameObject.Find("MovingLight_0"), "[중간] ④ 변환: 무빙 라이트 Yaw/Pitch 행렬", new Vector3(0f, -0.6f, 0f));
         Tag(stand.gameObject, "[기말] ⑤ 조명 2: 펠트 인형 Half Lambert + 림", new Vector3(0f, 2.1f, 0f));
         Tag(acorn.gameObject, "[중간] ① 반복문 메시: 도토리 (회전체)", new Vector3(0f, 0.5f, 0f));
@@ -315,30 +329,32 @@ public static class FinalClubBuilder
 
     static GameObject MakeBooth(Material mat)
     {
-        // [기말] ProBuilder 메시: DJ 부스 — one cube, front face extruded into a desk overhang,
-        // top face extruded twice into a mixer riser, back edge raised so the desk slopes toward the DJ.
-        var pb = ShapeGenerator.GenerateCube(PivotLocation.Center, new Vector3(1.6f, 0.9f, 0.6f));
-        pb.gameObject.name = "DJ_Booth_ProBuilder";
+        // [기말] ProBuilder 메시: DJ 의자 (the stool the DJ sits on)
+        // One flat cube as the stool body; its top face is extruded up into a cushion, the cushion's top vertices are
+        // pulled in so it rounds off, and the bottom face is extruded down into a short plinth that is also tapered.
+        var root = new GameObject("DJ_Booth");                    // also holds the DJBooth interaction component
+        float body = DJBooth.SeatHeight - 0.16f;
+        var pb = ShapeGenerator.GenerateCube(PivotLocation.Center, new Vector3(0.62f, body, 0.55f));
+        pb.gameObject.name = "DJ_Seat_ProBuilder";
         pb.GetComponent<MeshRenderer>().sharedMaterial = mat;
-        pb.SetMaterial(pb.faces, mat);
-        Face Find(System.Func<Vector3, bool> pick) => pb.faces.First(f => pick(PBMath.Normal(pb, f)));
-        pb.Extrude(new[] { Find(n => n.z > 0.9f) }, ExtrudeMethod.FaceNormal, 0.18f);      // 1: desk front lip
+        Face Extreme(bool up) => pb.faces.Where(f => Mathf.Abs(PBMath.Normal(pb, f).y) > 0.9f)
+            .OrderBy(f => (up ? -1f : 1f) * f.distinctIndexes.Average(i => pb.positions[i].y)).First();
+        pb.Extrude(new[] { Extreme(true) }, ExtrudeMethod.FaceNormal, 0.1f);           // 1: cushion
         pb.ToMesh(); pb.Refresh();
-        Face top = pb.faces.Where(f => PBMath.Normal(pb, f).y > 0.9f).OrderBy(f => f.distinctIndexes.Average(i => pb.positions[i].z)).First();
-        pb.Extrude(new[] { top }, ExtrudeMethod.FaceNormal, 0.12f);                         // 2: mixer riser
+        pb.Extrude(new[] { Extreme(false) }, ExtrudeMethod.FaceNormal, 0.06f);         // 2: plinth
         pb.ToMesh(); pb.Refresh();
-        Face riser = pb.faces.Where(f => PBMath.Normal(pb, f).y > 0.9f).OrderByDescending(f => f.distinctIndexes.Average(i => pb.positions[i].y)).First();
-        pb.Extrude(new[] { riser }, ExtrudeMethod.FaceNormal, 0.06f);                       // 3: deck top
-        pb.ToMesh(); pb.Refresh();
-        // slope: lift the vertices on the back (-z) top edge a little
-        float maxY = pb.positions.Max(p => p.y);
-        var back = Enumerable.Range(0, pb.positions.Count).Where(i => pb.positions[i].y > maxY - 0.01f && pb.positions[i].z < 0f).ToArray();
-        if (back.Length > 0) pb.TranslateVertices(back, new Vector3(0f, 0.08f, 0f));
+        var pos = pb.positions.ToArray();
+        float maxY = pos.Max(p => p.y), minY = pos.Min(p => p.y);
+        for (int i = 0; i < pos.Length; i++)
+        {
+            if (pos[i].y > maxY - 0.01f) pos[i] = new Vector3(pos[i].x * 0.82f, pos[i].y, pos[i].z * 0.82f);   // round the cushion
+            if (pos[i].y < minY + 0.01f) pos[i] = new Vector3(pos[i].x * 0.75f, pos[i].y, pos[i].z * 0.75f);   // taper the plinth
+        }
+        pb.positions = pos;
         pb.ToMesh(); pb.Refresh();
         var mc = pb.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = pb.GetComponent<MeshFilter>().sharedMesh;
-        pb.transform.Translate(0f, 0.45f, 0f);
-        var root = new GameObject("DJ_Booth");
         pb.transform.SetParent(root.transform, false);
+        pb.transform.localPosition = new Vector3(0f, -minY, 0f);       // bottom on the stage, top at SeatHeight
         return root;
     }
 

@@ -20,8 +20,13 @@ public class FinalPlayCheck : MonoBehaviour
         yield return new WaitForSeconds(1f);
         if (clip) { yield return Clip(cam, music); Done = true; yield break; }
         Shot(cam, new Vector3(0f, 1.6f, -8f), new Vector3(0f, 1.8f, 0f), "Play_01_MusicOff.png");
+        int beats = 0; music.OnBeat += _ => beats++;
         music.Play();                                   // same call DJBooth makes on E
+        float t0 = Time.realtimeSinceStartup;
         yield return new WaitForSeconds(4f);
+        var src = music.GetComponent<AudioSource>();
+        Debug.Log($"[MusicCheck] clip={src.clip.name} len={src.clip.length:0.0}s isPlaying={src.isPlaying} time={src.time:0.00}s " +
+                  $"beats={beats} in {Time.realtimeSinceStartup - t0:0.00}s (expect ~{(Time.realtimeSinceStartup - t0) * music.bpm / 60f:0.0}) bpm={music.bpm}");
         Shot(cam, new Vector3(0f, 1.6f, -8f), new Vector3(0f, 2.2f, 0f), "Play_02_MusicOn_Lights.png");
         yield return new WaitForSeconds(1.3f);
         Shot(cam, new Vector3(-5.2f, 2.4f, -5.2f), new Vector3(0f, 2.6f, 0f), "Play_03_Lights_VFX.png");

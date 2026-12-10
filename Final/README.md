@@ -4,7 +4,7 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 
 ## 장면
 
-`Assets/Final/Scenes/Final_AcornClub.unity` — 동굴 안 클럽. 동굴 한가운데 계단식 무대 위 DJ 부스, 무대를 원형으로 둘러싼 관중(입구 쪽으로 걸어 들어오는 통로), 벽의 무빙 라이트 8대(비트마다 색이 바뀌는 빛줄기), 벽 아래 무작위 바위, 천장에서 떨어지는 반짝이.
+`Assets/Final/Scenes/Final_AcornClub.unity` — 동굴 안 클럽. 동굴 한가운데 계단식 바위 무대 위 의자에 앉은 DJ 우사기, 무대 둘레에 무작위로 선 관중(입구 쪽 통로, 모몽가–카니·하치와레–치이카와는 나란히), 벽의 무빙 라이트 8대(비트마다 색이 바뀌는 빛줄기), 벽 아래 무작위 바위, 천장에서 떨어지는 반짝이.
 
 ## 조작 (Play)
 
@@ -21,7 +21,7 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 |---|---|---|
 | [기말] ⑥ 곡면 메시 | `Cave` | `Scripts/CaveSurface.cs` (곡선을 축 둘레로 돌린 회전 곡면 + 사인 굴곡) |
 | [기말] 코드 메시 | `DJ_Stage` | `Scripts/TieredStage.cs` (층마다 줄어드는 n각 무대, 면별 정점 분할, UV, Base/Normal/Occlusion 맵, 층 수·변 수 Inspector 노출) |
-| [기말] ProBuilder 메시 | `DJ_Booth_ProBuilder` | `Editor/FinalClubBuilder.cs` MakeBooth (Extrude 3회 + 뒤쪽 모서리 올림) |
+| [기말] ProBuilder 메시 | `DJ_Seat_ProBuilder` | `Editor/FinalClubBuilder.cs` MakeBooth (DJ 의자: 윗면 Extrude 방석, 아랫면 Extrude 받침, 위·아래 정점을 안쪽으로 모아 둥글게) |
 | [기말] ⑤ 조명 1 | `Cave` | `Shaders/Final_CaveRock.shader` (N·L → 차가운/따뜻한 색 램프, 클럽 조명 wrap diffuse + 젖은 글린트) |
 | [기말] ⑤ 조명 2 | 인형 재질 | `Shaders/Final_FeltPlush.shader` (Half Lambert + 클럽 조명 색 림) |
 | [중간] ④ 변환 | `MovingLight_*` | `Scripts/MovingLightRig.cs` (받침 → 팔 Yaw → 헤드 Pitch, Matrix4x4) |
@@ -33,9 +33,9 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 | (추가) 빛줄기 | `MovingLight_*/…/Beam` | `Shaders/Final_LightBeam.shader` (가산 블렌딩 원뿔, 길이·가장자리 감쇠) |
 | [기말] 심화 포스트프로세싱 | `Final_Volume` | `Final_Profile.asset` (ACES, Color Adjustments, Vignette) |
 
-## 캐릭터 슬롯
+## 캐릭터
 
-캐릭터 모델은 사용자가 직접 넣습니다.
+사용자가 Mid 과제에서 만든 캐릭터 모델(`Assets/Mid`)을 `Final > Set up characters from Mid prefabs`로 배치합니다. 자세한 내용은 `CHARACTER_GUIDE.md`.
 - `DJ_Booth` → `DJBooth.djPrefab`: DJ 캐릭터 프리팹. 도토리는 `handsCentre` 위치에 놓입니다.
 - `Crowd` → `CrowdPlacer.crowdPrefabs`: 관중 프리팹. 우클릭 `Rebuild crowd`로 자리표시(캡슐)를 바꿉니다.
 - `Costume` 컴포넌트: 프리팹에 모자 프리팹을 씌우고 몸 색을 바꿉니다.
@@ -49,7 +49,8 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 ## 출처
 
 - `Assets/Final/Course/SceneWalker.cs`: 수업 공용 1인칭 걷기 스크립트 (요구 항목으로 세지 않음)
-- 음악: `ClubMusic.cs`가 코드로 합성 (외부 음원 없음)
+- 캐릭터 모델: 사용자의 Mid 과제 (`Assets/Mid`, Mid 프로젝트에서 복사)
+- 배경음: 사용자가 제공한 곡 (달달쓰, `Assets/ThirdParty/Music/SOURCE.txt`). Track을 비우면 `ClubMusic.cs`가 코드로 합성한 루프
 - 돌 텍스처: ambientCG Rock030 (CC0), `Assets/ThirdParty/ambientCG_Rock030` — 동굴 벽과 바위
 - 그 밖의 텍스처: 빌더가 코드로 생성 (무대 돌 Base/Normal/Occlusion, 데칼 고리 무늬)
 - AI 도움: 장면 빌더, 메시·셰이더·조명 스크립트 작성에 AI(Claude)를 사용함. 보고서 5. 출처에 범위를 적을 것.

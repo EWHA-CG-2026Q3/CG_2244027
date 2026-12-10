@@ -1,0 +1,5 @@
+AcornClub_HouseClub.mp3
+Original title: "DJ우사기 도토리클럽에 오신것을 환영합니다 (하우스 클럽 ver)" — artist tag: 달달쓰
+Provided by the user (file from their Downloads folder) for this coursework scene; not made in this project.
+Credit it in the report's 출처 section. Check the creator's terms before sharing the project or video publicly.
+Analysed tempo: 128 BPM, first beat at ~0.10 s (used by ClubMusic.bpm / beatOffset for the light sync).

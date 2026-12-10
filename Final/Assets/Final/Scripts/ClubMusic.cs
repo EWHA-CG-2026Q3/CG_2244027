@@ -1,16 +1,28 @@
 using System;
 using UnityEngine;
 
-// Original club loop synthesised in code (no audio files): kick on every beat, off-beat hi-hat,
-// a two-note bass line and a soft chord stab. Exposes the beat so lights can pulse in time.
+// Club music. If `track` is set (an imported song) it plays that as background music, looping; otherwise it plays
+// a loop synthesised in code (kick on every beat, off-beat hi-hat, bass line, chord stab).
+// Either way it exposes the beat (bpm + beatOffset) so the lights can change colour and pulse in time.
 [RequireComponent(typeof(AudioSource))]
 public class ClubMusic : MonoBehaviour
 {
+    [Tooltip("Song to play. Leave empty to use the synthesised loop.")]
+    public AudioClip track;
     public float bpm = 118f;
+    [Tooltip("Seconds from the start of the track to its first beat.")]
+    public float beatOffset = 0f;
     [Range(0f, 1f)] public float volume = 0.6f;
     public bool playing { get; private set; }
     public event Action<int> OnBeat;           // beat index since start
-    public float BeatPhase => playing ? (float)((AudioSettings.dspTime - startDsp) * bpm / 60.0 % 1.0) : 0f;
+    public float BeatPhase => playing ? (float)(Mathf.Repeat((float)((SongTime - beatOffset) * bpm / 60.0), 1f)) : 0f;
+    // beats since the first beat, as a continuous number (for dancers); 0 while stopped
+    public double Beats => playing ? (SongTime - beatOffset) * bpm / 60.0 : 0.0;
+    // Song position. While a clip is being recorded frame by frame (Time.captureFramerate > 0) the game runs slower than
+    // real time but the audio does not, so the beat follows game time instead; otherwise the recording looks sped up.
+    double SongTime => Time.captureFramerate > 0 ? Time.timeAsDouble - startGameTime
+                     : src && src.clip ? (double)src.timeSamples / src.clip.frequency : AudioSettings.dspTime - startDsp;
+    double startGameTime;
 
     AudioSource src;
     double startDsp;
@@ -22,8 +34,8 @@ public class ClubMusic : MonoBehaviour
         src = GetComponent<AudioSource>();
         src.playOnAwake = false;
         src.loop = true;
-        src.spatialBlend = 0.6f;
-        src.clip = MakeLoop();
+        src.spatialBlend = track ? 0f : 0.6f;   // a song plays as 2D background music
+        src.clip = track ? track : MakeLoop();
     }
 
     public void Play()
@@ -31,6 +43,7 @@ public class ClubMusic : MonoBehaviour
         if (playing) return;
         src.volume = volume;
         startDsp = AudioSettings.dspTime + 0.05;
+        startGameTime = Time.timeAsDouble;
         src.PlayScheduled(startDsp);
         playing = true;
         lastBeat = -1;
@@ -42,7 +55,8 @@ public class ClubMusic : MonoBehaviour
     void Update()
     {
         if (!playing) return;
-        int beat = (int)((AudioSettings.dspTime - startDsp) * bpm / 60.0);
+        // beat from the playback position, so it stays in sync when the song loops
+        int beat = (int)System.Math.Floor((SongTime - beatOffset) * bpm / 60.0);
         if (beat != lastBeat && beat >= 0) { lastBeat = beat; OnBeat?.Invoke(beat); }
     }
 

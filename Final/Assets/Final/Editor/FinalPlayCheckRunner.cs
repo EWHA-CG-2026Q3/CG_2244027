@@ -10,6 +10,14 @@ public static class FinalPlayCheckRunner
     {
         EditorApplication.playModeStateChanged += s =>
         {
+            if (s == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool("Final.Video", false))
+            {
+                SessionState.SetBool("Final.Video", false); SessionState.SetBool("Final.Check", false);
+                FinalPresentationVideo.Done = false;
+                var v = new GameObject("FinalPresentationVideo").AddComponent<FinalPresentationVideo>();
+                v.stride = SessionState.GetInt("Final.VideoStride", 1); SessionState.SetInt("Final.VideoStride", 1);
+                v.outDir = Path.GetFullPath(v.stride > 1 ? "Recordings/VideoPreview" : "Recordings/Video");
+            }
             if (s == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool("Final.Check", false))
             {
                 SessionState.SetBool("Final.Check", false);
@@ -23,7 +31,20 @@ public static class FinalPlayCheckRunner
             if (s == PlayModeStateChange.EnteredEditMode && SessionState.GetBool("Final.Quit", false))
             { SessionState.SetBool("Final.Quit", false); EditorApplication.Exit(0); }
         };
-        EditorApplication.update += () => { if (EditorApplication.isPlaying && FinalPlayCheck.Done) { FinalPlayCheck.Done = false; Debug.Log("[ClubClip] stopping play"); EditorApplication.isPlaying = false; } };
+        EditorApplication.update += () => { if (EditorApplication.isPlaying && (FinalPlayCheck.Done || FinalPresentationVideo.Done)) { FinalPlayCheck.Done = false; FinalPresentationVideo.Done = false; Debug.Log("[ClubClip] stopping play"); EditorApplication.isPlaying = false; } };
+    }
+
+    // the 2-minute presentation video (frames in Recordings/Video)
+    public static void RunVideoAndQuit()
+    {
+        SessionState.SetBool("Final.Video", true);
+        RunAndQuit();
+    }
+
+    public static void RunVideoPreviewAndQuit()
+    {
+        SessionState.SetInt("Final.VideoStride", 15);
+        RunVideoAndQuit();
     }
 
     public static void RunClipAndQuit()

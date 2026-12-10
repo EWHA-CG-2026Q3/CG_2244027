@@ -20,6 +20,9 @@ public class CaveDoor : MonoBehaviour
 
     void Start() { closed = transform.localRotation; if (!viewCamera) viewCamera = Camera.main; }
 
+    // recording: shut the door again without touching the music
+    public void ResetClosed() { IsOpen = false; t = 0f; transform.localRotation = closed; }
+
     public void Open()
     {
         if (IsOpen) return;

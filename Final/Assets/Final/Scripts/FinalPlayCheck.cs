@@ -41,10 +41,6 @@ public class FinalPlayCheck : MonoBehaviour
         Shot(cam, new Vector3(0f, 7.5f, -6.5f), new Vector3(0f, 0f, -0.5f), "Play_04_Decal.png");
         var acorn = GameObject.Find("DJ_Acorn").transform;
         Shot(cam, acorn.position + new Vector3(0.6f, 0.9f, -1.1f), acorn.position, "Play_05_DJ_Acorn.png");
-        NameTag.SetAllVisible(true);
-        yield return null;
-        Shot(cam, new Vector3(0f, 2.6f, -7f), new Vector3(0f, 2f, 0f), "Play_06_NameTags.png");
-        NameTag.SetAllVisible(false);
         Shot(cam, new Vector3(1.5f, 1.4f, 4.6f), new Vector3(-1f, 0.9f, 8.5f), "Play_08_BackWall_Rocks.png");
         Shot(cam, new Vector3(-4.5f, 1.3f, -3.6f), new Vector3(-8f, 0.8f, 0.5f), "Play_09_SideWall_Rocks.png");
         Shot(cam, new Vector3(2f, 1.7f, -5.5f), new Vector3(-0.5f, 5.2f, 1.5f), "Play_10_Ceiling_Stalactites.png");

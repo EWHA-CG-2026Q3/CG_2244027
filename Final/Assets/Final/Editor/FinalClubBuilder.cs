@@ -199,7 +199,7 @@ public static class FinalClubBuilder
         var container = pathGo.AddComponent<UnityEngine.Splines.SplineContainer>();
         var spline = new UnityEngine.Splines.Spline();
         Vector3[] knots = {
-            new Vector3(0f, 1.8f, -8.0f), new Vector3(0f, 1.7f, -4.6f), new Vector3(-4.8f, 2.4f, -2.6f),
+            new Vector3(0f, 1.8f, -6.8f), new Vector3(0f, 1.7f, -4.6f), new Vector3(-4.8f, 2.4f, -2.6f),
             new Vector3(-6.0f, 3.0f, 1.8f), new Vector3(-2.2f, 3.6f, 6.0f), new Vector3(3.2f, 3.4f, 5.4f),
             new Vector3(6.0f, 2.6f, 0.4f), new Vector3(3.6f, 4.6f, -6.2f) };
         foreach (var k in knots) spline.Add(new Unity.Mathematics.float3(k.x, k.y, k.z), UnityEngine.Splines.TangentMode.AutoSmooth);
@@ -214,22 +214,10 @@ public static class FinalClubBuilder
         follower.path = container; follower.pathCamera = pathCam; follower.walkerCamera = cam;
         follower.lookTargets = new[] { stand, crowd.transform, booth.transform, stand, crowd.transform, decal.transform, stand };
 
-        // --- name tags (L key) ---
-        Tag(cave, "[기말] ⑥ 곡면 메시: 축 둘레로 돌린 울퉁불퉁한 동굴", new Vector3(-4f, 2.2f, 4f));
-        Tag(cave, "[기말] ⑤ 조명 1: 동굴 바위 따뜻한/차가운 두 색 조명", new Vector3(4f, 2.2f, 4f));
-        Tag(stage, "[기말] 코드 메시: 층마다 줄어드는 DJ 무대", new Vector3(0f, 0.6f, -2.8f));
-        Tag(booth.transform.Find("DJ_Seat_ProBuilder").gameObject, "[기말] ProBuilder 메시: DJ 의자", new Vector3(0f, 1.6f, 0f));
-        Tag(GameObject.Find("MovingLight_0"), "[중간] ④ 변환: 무빙 라이트 Yaw/Pitch 행렬", new Vector3(0f, -0.6f, 0f));
-        Tag(stand.gameObject, "[기말] ⑤ 조명 2: 펠트 인형 Half Lambert + 림", new Vector3(0f, 2.1f, 0f));
-        Tag(acorn.gameObject, "[중간] ① 반복문 메시: 도토리 (회전체)", new Vector3(0f, 0.5f, 0f));
-        Tag(decal.gameObject, "[기말] 심화 데칼: 도토리 고리 바닥 무늬", new Vector3(0f, 0.6f, 0f));
-        Tag(vfx.gameObject, "[기말] 심화 VFX: 반짝이 꽃가루", new Vector3(0f, 3.8f, 0f));
-        Tag(pathGo, "[기말] ⑥ 카메라 경로: 클럽 일주 (C 키)", new Vector3(0f, 1.9f, -7.2f));
-
+        // (no name tags in the scene: the requirement list is in README / the report)
         // --- post-processing ---
         var volume = new GameObject("Final_Volume", typeof(Volume)).GetComponent<Volume>();
         volume.isGlobal = true; volume.sharedProfile = profile;
-
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("Final club scene built: " + ScenePath);
@@ -260,11 +248,6 @@ public static class FinalClubBuilder
         m.RecalculateNormals(); m.RecalculateBounds();
         AssetDatabase.CreateAsset(m, p);
         return m;
-    }
-
-    static void Tag(GameObject go, string label, Vector3 offset)
-    {
-        var t = go.AddComponent<NameTag>(); t.label = label; t.offset = offset;
     }
 
     static Texture2D MakeDecalTexture()

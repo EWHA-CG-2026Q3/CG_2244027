@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-5289093390035317624
+--- !u!114 &-5771431186119980533
 MonoBehaviour:
   m_ObjectHideFlags: 11
   m_CorrespondingSourceObject: {fileID: 0}
@@ -41,11 +41,11 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: d5965f8fb2f814f8f93909a1016a68dd, type: 3}
+        m_Texture: {fileID: 2800000, guid: 6ca8464b03e6047ff807554672bc9d82, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
-        m_Texture: {fileID: 2800000, guid: 90312c28c8da74d25873dc28f037c6e4, type: 3}
+        m_Texture: {fileID: 2800000, guid: b7c05994c09bd4a98b0fe000a34bfc54, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _DetailAlbedoMap:
@@ -65,7 +65,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: d5965f8fb2f814f8f93909a1016a68dd, type: 3}
+        m_Texture: {fileID: 2800000, guid: 6ca8464b03e6047ff807554672bc9d82, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MetallicGlossMap:
@@ -73,7 +73,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _OcclusionMap:
-        m_Texture: {fileID: 2800000, guid: cc6a41faa06f6496fa9d65575a9e773c, type: 3}
+        m_Texture: {fileID: 2800000, guid: b70b4014b9ede4a7eb80598b910369ac, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _ParallaxMap:
@@ -133,8 +133,8 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.85, g: 0.78, b: 0.7, a: 1}
-    - _Color: {r: 0.85, g: 0.78, b: 0.7, a: 1}
+    - _BaseColor: {r: 1, g: 0.88, b: 0.76, a: 1}
+    - _Color: {r: 1, g: 0.88, b: 0.76, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

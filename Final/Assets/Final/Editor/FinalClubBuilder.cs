@@ -33,14 +33,20 @@ public static class FinalClubBuilder
         // --- environment ---
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.ExponentialSquared;
-        RenderSettings.fogDensity = 0.028f;
+        RenderSettings.fogDensity = 0.035f;
         RenderSettings.fogColor = new Color(0.17f, 0.14f, 0.21f);
         RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.42f, 0.38f, 0.48f);
+        RenderSettings.ambientLight = new Color(0.12f, 0.1f, 0.16f);     // dark club; the moving lights carry the scene
 
+        var rocks = new GameObject("Cave_Rocks").AddComponent<RockScatter>();
+        rocks.rockMaterial = mats.boulder;
+        rocks.Rebuild();
         var cave = new GameObject("Cave", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider), typeof(CaveSurface));
         cave.GetComponent<MeshRenderer>().sharedMaterial = mats.rock;
         cave.GetComponent<CaveSurface>().Build();
+        var drips = new GameObject("Cave_Stalactites").AddComponent<StalactiteField>();
+        drips.cave = cave.GetComponent<CaveSurface>(); drips.material = mats.boulder;
+        drips.Rebuild();
 
         var floor = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         floor.name = "Cave_Floor";
@@ -52,16 +58,16 @@ public static class FinalClubBuilder
 
         // --- stage + booth + acorn ---
         var stage = new GameObject("DJ_Stage", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider), typeof(TieredStage));
-        stage.transform.position = new Vector3(0f, 0f, 4.6f);
+        stage.transform.position = Vector3.zero;                    // DJ in the middle of the cave
         stage.GetComponent<MeshRenderer>().sharedMaterial = mats.stage;
         var tiered = stage.GetComponent<TieredStage>(); tiered.Build();
         float stageTop = tiered.TopHeight;
 
         var booth = MakeBooth(mats.booth);
-        booth.transform.position = new Vector3(0f, stageTop, 4.0f);
+        booth.transform.position = new Vector3(0f, stageTop, -0.55f);
 
         var stand = new GameObject("DJ_StandPoint").transform;
-        stand.position = new Vector3(0f, stageTop, 4.75f);
+        stand.position = new Vector3(0f, stageTop, 0.2f);
         stand.rotation = Quaternion.Euler(0f, 180f, 0f);            // faces the crowd (-z)
         var acorn = ((GameObject)PrefabUtility.InstantiatePrefab(nutPrefab)).transform;
         acorn.name = "DJ_Acorn";
@@ -73,7 +79,7 @@ public static class FinalClubBuilder
 
         // --- player ---
         var walker = new GameObject("SceneWalker");
-        walker.transform.position = new Vector3(0f, 1.05f, -6.5f);
+        walker.transform.position = new Vector3(0f, 1.05f, -8.0f);
         var cc = walker.AddComponent<CharacterController>(); cc.radius = 0.3f; cc.height = 1.6f; cc.center = new Vector3(0f, -0.2f, 0f);
         var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener), typeof(UniversalAdditionalCameraData));
         camGo.tag = "MainCamera";
@@ -90,8 +96,10 @@ public static class FinalClubBuilder
 
         // --- crowd (placeholders until the user's prefabs are assigned) ---
         var crowd = new GameObject("Crowd").AddComponent<CrowdPlacer>();
-        crowd.transform.position = new Vector3(0f, 0f, 1.4f);
+        crowd.transform.position = Vector3.zero;                   // rings around the stage
         crowd.placeholder = placeholder; crowd.faceTarget = stand;
+        crowd.rings = 3; crowd.firstRadius = 3.5f; crowd.ringGap = 1.45f; crowd.spacing = 1.6f;   // ~1 m gaps to walk between
+        crowd.aisleHalfAngle = 16f;
         crowd.Rebuild();
         // costume template on the crowd root: users copy it onto their prefab (hat = acorn cap, grey body)
         var costumeNote = new GameObject("Costume_Template").AddComponent<Costume>();
@@ -100,25 +108,39 @@ public static class FinalClubBuilder
 
         // --- lights ---
         var moon = new GameObject("Cave_KeyLight", typeof(Light)).GetComponent<Light>();
-        moon.type = LightType.Directional; moon.color = new Color(0.75f, 0.8f, 1f); moon.intensity = 1.5f;
+        moon.type = LightType.Directional; moon.color = new Color(0.75f, 0.8f, 1f); moon.intensity = 0.35f;
         moon.transform.rotation = Quaternion.Euler(55f, -30f, 0f); moon.shadows = LightShadows.Soft;
         var warm = new GameObject("Stage_WarmLight", typeof(Light)).GetComponent<Light>();
-        warm.type = LightType.Point; warm.color = new Color(1f, 0.62f, 0.3f); warm.intensity = 30f; warm.range = 12f;
-        warm.transform.position = new Vector3(0f, stageTop + 2.2f, 4.2f);
-        for (int i = 0; i < 4; i++)
+        warm.type = LightType.Point; warm.color = new Color(1f, 0.62f, 0.3f); warm.intensity = 12f; warm.range = 7f;
+        warm.transform.position = new Vector3(0f, stageTop + 2.4f, 0f);
+        var beamMesh = MakeBeamMesh(32f, 9f);
+        var beamMat = new Material(Shader.Find("Final/LightBeam")) { name = "Final_LightBeam" }; Save(beamMat);
+        for (int i = 0; i < 8; i++)
         {
-            float a = Mathf.Lerp(-55f, 55f, i / 3f) * Mathf.Deg2Rad;
-            MakeLightRig($"MovingLight_{i}", new Vector3(Mathf.Sin(a) * 6.2f, 4.6f, 3.5f + Mathf.Cos(a) * 1.2f), music, mats.metal, i * 1.3f,
-                         i % 2 == 0 ? new Color(0.35f, 0.75f, 1f) : new Color(1f, 0.35f, 0.75f));
+            float a = i / 8f * Mathf.PI * 2f + 0.2f;
+            var pos = new Vector3(Mathf.Cos(a) * 7.0f, 4.3f, Mathf.Sin(a) * 7.0f);
+            MakeLightRig($"MovingLight_{i}", pos, music, mats.metal, i * 0.8f, Color.HSVToRGB(i / 8f, 0.85f, 1f), beamMesh, beamMat);
         }
 
+        Color[] glow = { new Color(1f, 0.45f, 0.2f), new Color(0.35f, 1f, 0.5f), new Color(0.7f, 0.4f, 1f), new Color(1f, 0.85f, 0.35f), new Color(0.3f, 0.7f, 1f) };
+        for (int i = 0; i < glow.Length; i++)
+        {
+            float a = (0.15f + i / (float)glow.Length) * Mathf.PI * 2f;
+            var g = new GameObject($"WallGlow_{i}", typeof(Light)).GetComponent<Light>();
+            g.type = LightType.Point; g.color = glow[i]; g.intensity = 5f; g.range = 4.5f; g.shadows = LightShadows.None;
+            g.transform.position = new Vector3(Mathf.Cos(a) * 6.0f, 1.4f, Mathf.Sin(a) * 6.0f);
+        }
+        // faint cold light high in the dome so the stalactites read as silhouettes in the dark
+        var dome = new GameObject("Dome_Glow", typeof(Light)).GetComponent<Light>();
+        dome.type = LightType.Point; dome.color = new Color(0.45f, 0.55f, 1f); dome.intensity = 6f; dome.range = 7.5f; dome.shadows = LightShadows.None;
+        dome.transform.position = new Vector3(0f, 4.2f, 0f);
         var boothGlow = new GameObject("Booth_FrontGlow", typeof(Light)).GetComponent<Light>();
-        boothGlow.type = LightType.Point; boothGlow.color = new Color(1f, 0.7f, 0.45f); boothGlow.intensity = 5f; boothGlow.range = 3.5f;
-        boothGlow.transform.position = new Vector3(0f, stageTop + 1.1f, 3.0f);
+        boothGlow.type = LightType.Point; boothGlow.color = new Color(1f, 0.7f, 0.45f); boothGlow.intensity = 1.2f; boothGlow.range = 3f;
+        boothGlow.transform.position = new Vector3(0f, stageTop + 1.1f, -1.6f);
         for (int i = 0; i < 3; i++)
         {
             var fill = new GameObject($"Cave_FillLight_{i}", typeof(Light)).GetComponent<Light>();
-            fill.type = LightType.Point; fill.range = 11f; fill.intensity = 10f; fill.shadows = LightShadows.None;
+            fill.type = LightType.Point; fill.range = 9f; fill.intensity = 2f; fill.shadows = LightShadows.None;
             fill.color = i == 1 ? new Color(1f, 0.75f, 0.5f) : new Color(0.6f, 0.7f, 1f);
             float a = (i - 1) * 1.9f;
             fill.transform.position = new Vector3(Mathf.Sin(a) * 5f, 3.6f, -Mathf.Cos(a) * 3.5f);
@@ -131,24 +153,24 @@ public static class FinalClubBuilder
         Save(decalMat);
         var decal = new GameObject("Floor_Decal_AcornRings").AddComponent<DecalProjector>();
         decal.material = decalMat;
-        decal.size = new Vector3(3.6f, 3.6f, 0.6f);
-        decal.transform.position = new Vector3(0f, 0.2f, 1.2f);
+        decal.size = new Vector3(7.6f, 7.6f, 0.6f);
+        decal.transform.position = new Vector3(0f, 0.25f, 0f);
         decal.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
 
         // --- VFX: sparkle confetti falling from the cave ceiling ---
         FinalVfxBuilder.Build();
         var vfx = new GameObject("VFX_AcornSparkle").AddComponent<UnityEngine.VFX.VisualEffect>();
         vfx.visualEffectAsset = AssetDatabase.LoadAssetAtPath<UnityEngine.VFX.VisualEffectAsset>(FinalVfxBuilder.Path_);
-        vfx.transform.position = new Vector3(0f, 0f, 2f);
+        vfx.transform.position = Vector3.zero;
 
         // --- camera path (spline) ---
         var pathGo = new GameObject("Camera_Path");
         var container = pathGo.AddComponent<UnityEngine.Splines.SplineContainer>();
         var spline = new UnityEngine.Splines.Spline();
         Vector3[] knots = {
-            new Vector3(0f, 1.7f, -7.2f), new Vector3(0f, 1.6f, -3.0f), new Vector3(-2.4f, 2.1f, 1.0f),
-            new Vector3(-3.4f, 2.6f, 4.8f), new Vector3(0f, 3.4f, 7.4f), new Vector3(3.4f, 2.6f, 4.6f),
-            new Vector3(3.6f, 2.2f, -0.5f), new Vector3(2.2f, 4.2f, -5.5f) };
+            new Vector3(0f, 1.8f, -8.0f), new Vector3(0f, 1.7f, -4.6f), new Vector3(-4.8f, 2.4f, -2.6f),
+            new Vector3(-6.0f, 3.0f, 1.8f), new Vector3(-2.2f, 3.6f, 6.0f), new Vector3(3.2f, 3.4f, 5.4f),
+            new Vector3(6.0f, 2.6f, 0.4f), new Vector3(3.6f, 4.6f, -6.2f) };
         foreach (var k in knots) spline.Add(new Unity.Mathematics.float3(k.x, k.y, k.z), UnityEngine.Splines.TangentMode.AutoSmooth);
         spline.Closed = true;
         container.Spline = spline;
@@ -164,7 +186,7 @@ public static class FinalClubBuilder
         // --- name tags (L key) ---
         Tag(cave, "[기말] ⑥ 곡면 메시: 축 둘레로 돌린 울퉁불퉁한 동굴", new Vector3(-4f, 2.2f, 4f));
         Tag(cave, "[기말] ⑤ 조명 1: 동굴 바위 따뜻한/차가운 두 색 조명", new Vector3(4f, 2.2f, 4f));
-        Tag(stage, "[기말] 코드 메시: 층마다 줄어드는 DJ 무대", new Vector3(0f, 1.2f, -2.2f));
+        Tag(stage, "[기말] 코드 메시: 층마다 줄어드는 DJ 무대", new Vector3(0f, 0.6f, -2.8f));
         Tag(booth, "[기말] ProBuilder 메시: DJ 부스", new Vector3(0f, 1.6f, 0f));
         Tag(GameObject.Find("MovingLight_0"), "[중간] ④ 변환: 무빙 라이트 Yaw/Pitch 행렬", new Vector3(0f, -0.6f, 0f));
         Tag(stand.gameObject, "[기말] ⑤ 조명 2: 펠트 인형 Half Lambert + 림", new Vector3(0f, 2.1f, 0f));
@@ -183,6 +205,31 @@ public static class FinalClubBuilder
     }
 
     // ---------- pieces ----------
+
+    // open cone along +z: apex at the lamp, uv.y = 0 at the apex -> 1 at the far end
+    static Mesh MakeBeamMesh(float angle, float length)
+    {
+        string p = F + "Meshes/Final_LightBeamCone.asset";
+        AssetDatabase.DeleteAsset(p);
+        const int n = 24;
+        float r = Mathf.Tan(angle * 0.5f * Mathf.Deg2Rad) * length;
+        var v = new Vector3[(n + 1) * 2]; var uv = new Vector2[v.Length]; var tri = new int[n * 6];
+        for (int i = 0; i <= n; i++)
+        {
+            float a = i / (float)n * Mathf.PI * 2f;
+            v[i * 2] = new Vector3(Mathf.Cos(a) * 0.06f, Mathf.Sin(a) * 0.06f, 0f); uv[i * 2] = new Vector2(i / (float)n, 0f);
+            v[i * 2 + 1] = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, length); uv[i * 2 + 1] = new Vector2(i / (float)n, 1f);
+        }
+        for (int i = 0; i < n; i++)
+        {
+            int a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+            tri[i * 6] = a; tri[i * 6 + 1] = b; tri[i * 6 + 2] = c; tri[i * 6 + 3] = c; tri[i * 6 + 4] = b; tri[i * 6 + 5] = d;
+        }
+        var m = new Mesh { name = "Final_LightBeamCone", vertices = v, uv = uv, triangles = tri };
+        m.RecalculateNormals(); m.RecalculateBounds();
+        AssetDatabase.CreateAsset(m, p);
+        return m;
+    }
 
     static void Tag(GameObject go, string label, Vector3 offset)
     {
@@ -238,24 +285,31 @@ public static class FinalClubBuilder
         AssetDatabase.SaveAssets();
     }
 
-    static void MakeLightRig(string name, Vector3 pos, ClubMusic music, Material metal, float phase, Color color)
+    static void MakeLightRig(string name, Vector3 pos, ClubMusic music, Material metal, float phase, Color color, Mesh beamMesh, Material beamMat)
     {
         var root = new GameObject(name).transform;
         root.position = pos;
-        root.rotation = Quaternion.LookRotation(new Vector3(-pos.x, 0f, -pos.z + 1f).normalized == Vector3.zero ? Vector3.back : new Vector3(-pos.x, 0f, 1.5f - pos.z).normalized);
+        root.rotation = Quaternion.LookRotation(new Vector3(-pos.x, 0f, -pos.z).normalized);   // faces the stage
         var baseMesh = GameObject.CreatePrimitive(PrimitiveType.Cylinder); baseMesh.name = "Base";
         Object.DestroyImmediate(baseMesh.GetComponent<Collider>());
         baseMesh.transform.SetParent(root, false); baseMesh.transform.localScale = new Vector3(0.25f, 0.04f, 0.25f);
         baseMesh.GetComponent<Renderer>().sharedMaterial = metal;
         var yoke = new GameObject("Yoke").transform; yoke.SetParent(root, false);
-        var head = GameObject.CreatePrimitive(PrimitiveType.Cylinder); head.name = "Head";
-        Object.DestroyImmediate(head.GetComponent<Collider>());
-        head.transform.SetParent(yoke, false); head.transform.localScale = new Vector3(0.18f, 0.12f, 0.18f);
-        head.GetComponent<Renderer>().sharedMaterial = metal;
+        var head = new GameObject("Head");                      // unscaled pivot, so the light and beam keep their size
+        head.transform.SetParent(yoke, false);
+        var headMesh = GameObject.CreatePrimitive(PrimitiveType.Cylinder); headMesh.name = "HeadMesh";
+        Object.DestroyImmediate(headMesh.GetComponent<Collider>());
+        headMesh.transform.SetParent(head.transform, false); headMesh.transform.localScale = new Vector3(0.18f, 0.12f, 0.18f);
+        headMesh.GetComponent<Renderer>().sharedMaterial = metal;
         var spot = new GameObject("Spot", typeof(Light)).GetComponent<Light>();
         spot.transform.SetParent(head.transform, false); spot.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        spot.type = LightType.Spot; spot.spotAngle = 32f; spot.range = 18f; spot.color = color; spot.shadows = LightShadows.None;
+        spot.type = LightType.Spot; spot.spotAngle = 32f; spot.range = 16f; spot.color = color; spot.shadows = LightShadows.None;
+        var beam = new GameObject("Beam", typeof(MeshFilter), typeof(MeshRenderer));
+        beam.transform.SetParent(spot.transform, false);
+        beam.GetComponent<MeshFilter>().sharedMesh = beamMesh;
+        var br = beam.GetComponent<MeshRenderer>(); br.sharedMaterial = beamMat; br.shadowCastingMode = ShadowCastingMode.Off;
         var rig = root.gameObject.AddComponent<MovingLightRig>();
+        rig.beam = br;
         rig.yoke = yoke; rig.head = head.transform; rig.spot = spot; rig.music = music; rig.phase = phase; rig.colorA = color;
     }
 
@@ -323,7 +377,7 @@ public static class FinalClubBuilder
         return prefab;
     }
 
-    struct Mats { public Material rock, floor, stage, booth, metal, cap, nut, placeholder; }
+    struct Mats { public Material rock, boulder, floor, stage, booth, metal, cap, nut, placeholder; }
 
     static Mats MakeMaterials((Texture2D albedo, Texture2D normal, Texture2D ao) t)
     {
@@ -333,17 +387,32 @@ public static class FinalClubBuilder
             m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", smooth); m.SetFloat("_Metallic", metal);
             return Save(m);
         }
+        // ambientCG Rock030 (CC0, Assets/ThirdParty/ambientCG_Rock030) for the cave wall and boulders
+        const string R = "Assets/ThirdParty/ambientCG_Rock030/Rock030_1K-JPG_";
+        var nImp = (TextureImporter)AssetImporter.GetAtPath(R + "NormalGL.jpg");
+        if (nImp && nImp.textureType != TextureImporterType.NormalMap) { nImp.textureType = TextureImporterType.NormalMap; nImp.SaveAndReimport(); }
+        var aImp = (TextureImporter)AssetImporter.GetAtPath(R + "AmbientOcclusion.jpg");
+        if (aImp && aImp.sRGBTexture) { aImp.sRGBTexture = false; aImp.SaveAndReimport(); }
+        var rColor = AssetDatabase.LoadAssetAtPath<Texture2D>(R + "Color.jpg");
+        var rNormal = AssetDatabase.LoadAssetAtPath<Texture2D>(R + "NormalGL.jpg");
+        var rAO = AssetDatabase.LoadAssetAtPath<Texture2D>(R + "AmbientOcclusion.jpg");
         var rock = new Material(Shader.Find("Final/CaveRock")) { name = "Final_CaveRock" };
-        rock.SetTexture("_BaseMap", t.albedo); rock.SetTexture("_BumpMap", t.normal); rock.SetTextureScale("_BaseMap", new Vector2(1f, 1f));
+        rock.SetTexture("_BaseMap", rColor); rock.SetTexture("_BumpMap", rNormal); rock.SetColor("_BaseColor", new Color(0.9f, 0.85f, 0.8f));
         Save(rock);
+        var boulder = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Final_Boulder" };
+        boulder.SetTexture("_BaseMap", rColor); boulder.SetTexture("_BumpMap", rNormal); boulder.SetTexture("_OcclusionMap", rAO);
+        boulder.EnableKeyword("_NORMALMAP"); boulder.EnableKeyword("_OCCLUSIONMAP");
+        boulder.SetColor("_BaseColor", new Color(1f, 0.97f, 0.95f)); boulder.SetFloat("_Smoothness", 0.22f);
+        boulder.SetTextureScale("_BaseMap", new Vector2(0.6f, 0.6f));
+        Save(boulder);
         var stage = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Final_StageStone" };
-        stage.SetTexture("_BaseMap", t.albedo); stage.SetTexture("_BumpMap", t.normal); stage.SetTexture("_OcclusionMap", t.ao);
+        stage.SetTexture("_BaseMap", rColor); stage.SetTexture("_BumpMap", rNormal); stage.SetTexture("_OcclusionMap", rAO);
         stage.EnableKeyword("_NORMALMAP"); stage.EnableKeyword("_OCCLUSIONMAP"); stage.SetFloat("_Smoothness", 0.25f);
-        stage.SetColor("_BaseColor", new Color(0.85f, 0.78f, 0.7f));
+        stage.SetColor("_BaseColor", new Color(1f, 0.88f, 0.76f));
         Save(stage);
         return new Mats
         {
-            rock = rock, stage = stage,
+            rock = rock, boulder = boulder, stage = stage,
             floor = Lit("Final_CaveFloor", new Color(0.36f, 0.31f, 0.28f), 0.55f),
             booth = Lit("Final_BoothWood", new Color(0.62f, 0.42f, 0.26f), 0.35f),
             metal = Lit("Final_LightMetal", new Color(0.15f, 0.15f, 0.17f), 0.7f, 0.8f),
@@ -415,10 +484,10 @@ public static class FinalClubBuilder
         AssetDatabase.CreateAsset(profile, p);
         var tone = profile.Add<Tonemapping>(true); tone.mode.Override(TonemappingMode.ACES);
         var color = profile.Add<ColorAdjustments>(true);
-        color.postExposure.Override(0.9f); color.contrast.Override(18f); color.saturation.Override(12f);
+        color.postExposure.Override(0.45f); color.contrast.Override(18f); color.saturation.Override(12f);
         color.colorFilter.Override(new Color(1f, 0.93f, 0.97f));
         var vig = profile.Add<Vignette>(true); vig.intensity.Override(0.38f); vig.smoothness.Override(0.5f); vig.color.Override(new Color(0.05f, 0.02f, 0.08f));
-        var bloom = profile.Add<Bloom>(true); bloom.threshold.Override(1.1f); bloom.intensity.Override(0.6f);
+        var bloom = profile.Add<Bloom>(true); bloom.threshold.Override(0.9f); bloom.intensity.Override(1.1f);
         foreach (var c in profile.components) AssetDatabase.AddObjectToAsset(c, profile);
         EditorUtility.SetDirty(profile);
         AssetDatabase.SaveAssets();

@@ -4,7 +4,7 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 
 ## 장면
 
-`Assets/Final/Scenes/Final_AcornClub.unity` — 동굴 안 클럽. 가운데 계단식 무대 위 DJ 부스, 무대를 바라보는 관중 자리, 벽의 무빙 라이트, 천장에서 떨어지는 반짝이.
+`Assets/Final/Scenes/Final_AcornClub.unity` — 동굴 안 클럽. 동굴 한가운데 계단식 무대 위 DJ 부스, 무대를 원형으로 둘러싼 관중(입구 쪽으로 걸어 들어오는 통로), 벽의 무빙 라이트 8대(비트마다 색이 바뀌는 빛줄기), 벽 아래 무작위 바위, 천장에서 떨어지는 반짝이.
 
 ## 조작 (Play)
 
@@ -29,6 +29,8 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 | [기말] ⑥ 카메라 경로 | `Camera_Path` | `Scripts/SplineCameraPath.cs` |
 | [기말] 심화 데칼 | `Floor_Decal_AcornRings` | 직접 생성한 고리 무늬 텍스처 |
 | [기말] 심화 VFX | `VFX_AcornSparkle` | `VFX_AcornSparkle.vfx` (원형 스폰, Gravity, 랜덤 색·회전, Additive) |
+| (추가) 바위 | `Cave_Rocks` | `Scripts/RockScatter.cs` (정이십면체 분할 + 정점 무작위 변위, 면마다 정점 분리한 로우폴리) |
+| (추가) 빛줄기 | `MovingLight_*/…/Beam` | `Shaders/Final_LightBeam.shader` (가산 블렌딩 원뿔, 길이·가장자리 감쇠) |
 | [기말] 심화 포스트프로세싱 | `Final_Volume` | `Final_Profile.asset` (ACES, Color Adjustments, Vignette) |
 
 ## 캐릭터 슬롯
@@ -48,5 +50,6 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 
 - `Assets/Final/Course/SceneWalker.cs`: 수업 공용 1인칭 걷기 스크립트 (요구 항목으로 세지 않음)
 - 음악: `ClubMusic.cs`가 코드로 합성 (외부 음원 없음)
-- 텍스처: 빌더가 코드로 생성 (돌 Base/Normal/Occlusion, 데칼 고리 무늬)
+- 돌 텍스처: ambientCG Rock030 (CC0), `Assets/ThirdParty/ambientCG_Rock030` — 동굴 벽과 바위
+- 그 밖의 텍스처: 빌더가 코드로 생성 (무대 돌 Base/Normal/Occlusion, 데칼 고리 무늬)
 - AI 도움: 장면 빌더, 메시·셰이더·조명 스크립트 작성에 AI(Claude)를 사용함. 보고서 5. 출처에 범위를 적을 것.

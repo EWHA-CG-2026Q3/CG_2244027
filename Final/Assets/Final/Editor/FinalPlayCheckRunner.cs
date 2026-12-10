@@ -14,12 +14,22 @@ public static class FinalPlayCheckRunner
             {
                 SessionState.SetBool("Final.Check", false);
                 FinalPlayCheck.Done = false;
-                new GameObject("FinalPlayCheck").AddComponent<FinalPlayCheck>().outDir = Path.GetFullPath("Recordings/PlayCheck");
+                var chk = new GameObject("FinalPlayCheck").AddComponent<FinalPlayCheck>();
+                chk.clip = SessionState.GetBool("Final.Clip", false);
+                SessionState.SetBool("Final.Clip", false);
+                chk.outDir = Path.GetFullPath(chk.clip ? "Recordings/ClubClip" : "Recordings/PlayCheck");
             }
+            if (s == PlayModeStateChange.ExitingPlayMode) Debug.Log("[ClubClip] exiting play mode");
             if (s == PlayModeStateChange.EnteredEditMode && SessionState.GetBool("Final.Quit", false))
             { SessionState.SetBool("Final.Quit", false); EditorApplication.Exit(0); }
         };
-        EditorApplication.update += () => { if (EditorApplication.isPlaying && FinalPlayCheck.Done) { FinalPlayCheck.Done = false; EditorApplication.isPlaying = false; } };
+        EditorApplication.update += () => { if (EditorApplication.isPlaying && FinalPlayCheck.Done) { FinalPlayCheck.Done = false; Debug.Log("[ClubClip] stopping play"); EditorApplication.isPlaying = false; } };
+    }
+
+    public static void RunClipAndQuit()
+    {
+        SessionState.SetBool("Final.Clip", true);
+        RunAndQuit();
     }
 
     public static void RunAndQuit()

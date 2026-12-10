@@ -51,6 +51,7 @@ public static class FinalClubBuilder
         rocks.Rebuild();
         var cave = new GameObject("Cave", typeof(MeshFilter), typeof(MeshRenderer), typeof(MeshCollider), typeof(CaveSurface));
         cave.GetComponent<MeshRenderer>().sharedMaterial = mats.rock;
+        cave.GetComponent<CaveSurface>().holeHalfAngle = 10f;      // doorway hole in the back wall, behind the door wall
         cave.GetComponent<CaveSurface>().Build();
         var drips = new GameObject("Cave_Stalactites").AddComponent<StalactiteField>();
         drips.cave = cave.GetComponent<CaveSurface>(); drips.material = mats.boulder;
@@ -87,10 +88,12 @@ public static class FinalClubBuilder
         // background song (user-provided, Assets/ThirdParty/Music): 128 BPM, first beat at 0.10 s
         music.track = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/ThirdParty/Music/AcornClub_HouseClub.mp3");
         if (music.track) { music.bpm = 128f; music.beatOffset = 0.1f; }
+        music.playOnStart = false;                                   // the music starts when the door is opened
 
         // --- player ---
         var walker = new GameObject("SceneWalker");
-        walker.transform.position = new Vector3(0f, 1.05f, -8.0f);
+        var entrance = new GameObject("Cave_Entrance").AddComponent<CaveEntrance>();
+        walker.transform.position = entrance.PlayerStart;            // outside the door, at the far end of the tunnel
         var cc = walker.AddComponent<CharacterController>(); cc.radius = 0.3f; cc.height = 1.6f; cc.center = new Vector3(0f, -0.2f, 0f);
         var camGo = new GameObject("Main Camera", typeof(Camera), typeof(AudioListener), typeof(UniversalAdditionalCameraData));
         camGo.tag = "MainCamera";
@@ -100,6 +103,20 @@ public static class FinalClubBuilder
         cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = RenderSettings.fogColor; cam.fieldOfView = 62f;
         camGo.GetComponent<UniversalAdditionalCameraData>().renderPostProcessing = true;
         var sw = walker.AddComponent<SceneWalker>(); sw.cameraTransform = camGo.transform; sw.moveSpeed = 1.6f;
+
+        // entrance tunnel + door (click to open: door swings in, music starts, muffled until you walk in)
+        var batten = new Material(mats.booth) { name = "Final_DoorBatten" };
+        batten.SetColor("_BaseColor", new Color(0.42f, 0.27f, 0.16f));
+        AssetDatabase.DeleteAsset(F + "Materials/Final_DoorBatten.mat");
+        AssetDatabase.CreateAsset(batten, F + "Materials/Final_DoorBatten.mat");
+        var door = entrance.Build(mats.rock, mats.floor, mats.booth, batten, mats.metal);
+        door.music = music; door.player = walker.transform; door.viewCamera = cam;
+        var lamp = new GameObject("Tunnel_Lamp", typeof(Light)).GetComponent<Light>();
+        lamp.type = LightType.Point; lamp.color = new Color(1f, 0.72f, 0.45f); lamp.intensity = 3f; lamp.range = 6f;
+        lamp.transform.position = new Vector3(-0.9f, 2.1f, entrance.frontZ - 1.3f);
+        var lamp2 = new GameObject("Tunnel_Lamp_Far", typeof(Light)).GetComponent<Light>();
+        lamp2.type = LightType.Point; lamp2.color = new Color(0.85f, 0.75f, 0.95f); lamp2.intensity = 1.2f; lamp2.range = 5f;
+        lamp2.transform.position = new Vector3(0.6f, 2.2f, entrance.frontZ - 5f);
 
         var dj = booth.AddComponent<DJBooth>();
         dj.djPrefab = keptDj;

@@ -1,6 +1,6 @@
-﻿// SceneWalker.cs — 공용 최소 1인칭 걷기 (S13~)
+// SceneWalker.cs — 공용 최소 1인칭 걷기 (S13~)
 // 씬: S13_Pavilion_Finish / 오브젝트: Player
-// WASD 이동, 마우스로 둘러보기, Shift 달리기
+// WASD 이동, 마우스로 둘러보기, Shift 달리기, Space 점프
 // 클릭하면 마우스가 화면에 고정되고, Esc로 풀림
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -13,6 +13,7 @@ public class SceneWalker : MonoBehaviour
     public float runMultiplier = 2f;       // Shift를 누르면 곱해지는 배율
     public float lookSensitivity = 0.1f;   // 마우스 감도
     public float gravity = -9.8f;
+    public float jumpHeight = 0.9f;        // Space로 뛰어오르는 높이 (m)
 
     CharacterController controller;
     float pitch;          // 위아래로 고개를 든 각도
@@ -62,10 +63,19 @@ public class SceneWalker : MonoBehaviour
 
         // 중력: 땅에 닿아 있으면 살짝 눌러 두고, 아니면 떨어짐
         if (controller.isGrounded && verticalSpeed < 0f) verticalSpeed = -1f;
+        if (kb.spaceKey.wasPressedThisFrame) Jump();
+        float v0 = verticalSpeed;
         verticalSpeed += gravity * Time.deltaTime;
-        move.y = verticalSpeed;
+        move.y = 0.5f * (v0 + verticalSpeed);   // 평균 속도: 프레임 길이와 상관없이 점프 높이가 jumpHeight로 정확
 
         controller.Move(move * Time.deltaTime);
+    }
+
+    // 점프: 땅에 서 있을 때만, jumpHeight까지 올라가는 처음 속도 v = sqrt(2 g h)
+    public void Jump()
+    {
+        if (controller == null) controller = GetComponent<CharacterController>();
+        if (controller.isGrounded) verticalSpeed = Mathf.Sqrt(2f * jumpHeight * -gravity);
     }
 
     // The recorded tour moves the same CharacterController used for manual walking.

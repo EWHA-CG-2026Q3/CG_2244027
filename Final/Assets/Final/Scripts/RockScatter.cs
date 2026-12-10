@@ -44,6 +44,7 @@ public class RockScatter : MonoBehaviour
         {
             float a = R01() * Mathf.PI * 2f;
             var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            if (Vector3.Angle(dir, open) < 16f) continue;                              // the doorway path stays clear
             if (Vector3.Angle(dir, open) < openHalfAngle && R01() < 0.85f) continue;   // keep the entrance mostly clear
             float back = Mathf.Clamp01(Vector3.Dot(dir, -open) * 0.5f + 0.5f);       // 1 at the back wall
             float r = Mathf.Lerp(innerRadius, outerRadius, Mathf.Sqrt(R01()));

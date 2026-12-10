@@ -13,6 +13,9 @@ public class ClubMusic : MonoBehaviour
     [Tooltip("Seconds from the start of the track to its first beat.")]
     public float beatOffset = 0f;
     [Range(0f, 1f)] public float volume = 0.6f;
+    [Tooltip("Start the music (and with it the lights and dancing) as soon as Play starts; E still toggles it")]
+    public bool playOnStart = true;
+    AudioLowPassFilter lowPass;
     public bool playing { get; private set; }
     public event Action<int> OnBeat;           // beat index since start
     public float BeatPhase => playing ? (float)(Mathf.Repeat((float)((SongTime - beatOffset) * bpm / 60.0), 1f)) : 0f;
@@ -38,6 +41,8 @@ public class ClubMusic : MonoBehaviour
         src.clip = track ? track : MakeLoop();
     }
 
+    void Start() { if (playOnStart) Play(); }
+
     public void Play()
     {
         if (playing) return;
@@ -47,6 +52,16 @@ public class ClubMusic : MonoBehaviour
         src.PlayScheduled(startDsp);
         playing = true;
         lastBeat = -1;
+    }
+
+    // level from outside the club (CaveDoor): gain on top of `volume`, and a low-pass cutoff for the muffled sound
+    public void SetLevel(float gain, float cutoffHz)
+    {
+        if (!src) return;
+        src.volume = volume * gain;
+        if (!lowPass) lowPass = GetComponent<AudioLowPassFilter>();
+        if (!lowPass) lowPass = gameObject.AddComponent<AudioLowPassFilter>();
+        lowPass.cutoffFrequency = cutoffHz;
     }
 
     public void Stop() { src.Stop(); playing = false; }

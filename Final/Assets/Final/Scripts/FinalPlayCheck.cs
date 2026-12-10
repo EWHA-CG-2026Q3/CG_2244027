@@ -19,7 +19,15 @@ public class FinalPlayCheck : MonoBehaviour
         var music = FindFirstObjectByType<ClubMusic>();
         yield return new WaitForSeconds(1f);
         if (clip) { yield return Clip(cam, music); Done = true; yield break; }
-        Shot(cam, new Vector3(0f, 1.6f, -8f), new Vector3(0f, 1.8f, 0f), "Play_01_MusicOff.png");
+        var door = FindFirstObjectByType<CaveDoor>();
+        Vector3 start = walker.transform.position + Vector3.up * 0.45f;
+        Shot(cam, start, start + new Vector3(0f, -0.1f, 4f), "Play_00_Tunnel_DoorClosed.png");
+        Debug.Log($"[DoorCheck] before: music playing={music.playing}");
+        door.Open();                                    // same call as clicking the door
+        yield return new WaitForSeconds(2f);
+        Shot(cam, start, start + new Vector3(0f, -0.1f, 4f), "Play_00b_Tunnel_DoorOpen.png");
+        Debug.Log($"[DoorCheck] after: music playing={music.playing} door yaw={door.transform.localEulerAngles.y:0}");
+        Shot(cam, new Vector3(0f, 1.6f, -7f), new Vector3(0f, 1.8f, 0f), "Play_01_Inside.png");
         int beats = 0; music.OnBeat += _ => beats++;
         music.Play();                                   // same call DJBooth makes on E
         float t0 = Time.realtimeSinceStartup;
@@ -27,7 +35,7 @@ public class FinalPlayCheck : MonoBehaviour
         var src = music.GetComponent<AudioSource>();
         Debug.Log($"[MusicCheck] clip={src.clip.name} len={src.clip.length:0.0}s isPlaying={src.isPlaying} time={src.time:0.00}s " +
                   $"beats={beats} in {Time.realtimeSinceStartup - t0:0.00}s (expect ~{(Time.realtimeSinceStartup - t0) * music.bpm / 60f:0.0}) bpm={music.bpm}");
-        Shot(cam, new Vector3(0f, 1.6f, -8f), new Vector3(0f, 2.2f, 0f), "Play_02_MusicOn_Lights.png");
+        Shot(cam, new Vector3(0f, 1.6f, -7f), new Vector3(0f, 2.2f, 0f), "Play_02_MusicOn_Lights.png");
         yield return new WaitForSeconds(1.3f);
         Shot(cam, new Vector3(-5.2f, 2.4f, -5.2f), new Vector3(0f, 2.6f, 0f), "Play_03_Lights_VFX.png");
         Shot(cam, new Vector3(0f, 7.5f, -6.5f), new Vector3(0f, 0f, -0.5f), "Play_04_Decal.png");
@@ -35,11 +43,12 @@ public class FinalPlayCheck : MonoBehaviour
         Shot(cam, acorn.position + new Vector3(0.6f, 0.9f, -1.1f), acorn.position, "Play_05_DJ_Acorn.png");
         NameTag.SetAllVisible(true);
         yield return null;
-        Shot(cam, new Vector3(0f, 2.6f, -8f), new Vector3(0f, 2f, 0f), "Play_06_NameTags.png");
+        Shot(cam, new Vector3(0f, 2.6f, -7f), new Vector3(0f, 2f, 0f), "Play_06_NameTags.png");
         NameTag.SetAllVisible(false);
         Shot(cam, new Vector3(1.5f, 1.4f, 4.6f), new Vector3(-1f, 0.9f, 8.5f), "Play_08_BackWall_Rocks.png");
         Shot(cam, new Vector3(-4.5f, 1.3f, -3.6f), new Vector3(-8f, 0.8f, 0.5f), "Play_09_SideWall_Rocks.png");
         Shot(cam, new Vector3(2f, 1.7f, -5.5f), new Vector3(-0.5f, 5.2f, 1.5f), "Play_10_Ceiling_Stalactites.png");
+        Shot(cam, new Vector3(1.2f, 1.7f, -3f), new Vector3(0f, 1.2f, -7.6f), "Play_11_Door_FromInside.png");
         // camera path: sample the path camera at three points
         var path = FindFirstObjectByType<SplineCameraPath>();
         var pc = path.pathCamera;
@@ -50,6 +59,13 @@ public class FinalPlayCheck : MonoBehaviour
             pc.transform.LookAt(GameObject.Find("DJ_StandPoint").transform.position + Vector3.up);
             Shot(pc, pc.transform.position, pc.transform.position + pc.transform.forward, $"Play_07_Path_{i}.png");
         }
+        // jump: walker back on, let it land, then Jump() (what Space calls) and track the height
+        walker.enabled = true;
+        yield return new WaitForSeconds(1f);
+        float y0 = walker.transform.position.y, top = y0;
+        walker.Jump();
+        for (float t = 0f; t < 1.2f; t += Time.deltaTime) { top = Mathf.Max(top, walker.transform.position.y); yield return null; }
+        Debug.Log($"[JumpCheck] start {y0:0.00} top {top:0.00} (+{top - y0:0.00} m) end {walker.transform.position.y:0.00} autoplay={music.playOnStart}");
         Done = true;
     }
 

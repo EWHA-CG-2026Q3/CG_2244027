@@ -15,6 +15,10 @@ public class CaveSurface : MonoBehaviour
     public int seed = 7;
     [Tooltip("Low-poly look: every triangle gets its own vertices so each facet is flat.")]
     public bool flatShaded = true;
+    [Header("Entrance hole (0 = none)")]
+    public float holeAngle = 270f;                // degrees around the axis (270 = -Z, the back)
+    public float holeHalfAngle = 0f;
+    public float holeHeight = 3f;
 
     void OnEnable() => Build();
     void OnValidate() => Build();
@@ -61,16 +65,23 @@ public class CaveSurface : MonoBehaviour
                 uv[j * w + i] = new Vector2((float)i / aroundSegments * 8f, t * 4f);
             }
         }
-        var tri = new int[aroundSegments * profileSegments * 6];
-        int k = 0;
+        var triList = new System.Collections.Generic.List<int>(aroundSegments * profileSegments * 6);
+        bool InHole(int a, int b, int c)
+        {
+            if (holeHalfAngle <= 0f) return false;
+            Vector3 m = (v[a] + v[b] + v[c]) / 3f;
+            float ang = Mathf.Atan2(m.z, m.x) * Mathf.Rad2Deg;
+            return m.y < holeHeight && Mathf.Abs(Mathf.DeltaAngle(ang, holeAngle)) < holeHalfAngle;
+        }
         for (int j = 0; j < profileSegments; j++)
         for (int i = 0; i < aroundSegments; i++)
         {
             int a = j * w + i, b = a + 1, c = a + w, d = c + 1;
-            // winding chosen so the faces point toward the axis (visible from inside)
-            tri[k++] = a; tri[k++] = b; tri[k++] = c;
-            tri[k++] = b; tri[k++] = d; tri[k++] = c;
+            // winding chosen so the faces point toward the axis (visible from inside); triangles in the entrance hole are left out
+            if (!InHole(a, b, c)) { triList.Add(a); triList.Add(b); triList.Add(c); }
+            if (!InHole(b, d, c)) { triList.Add(b); triList.Add(d); triList.Add(c); }
         }
+        var tri = triList.ToArray();
         if (flatShaded)
         {
             var fv = new Vector3[tri.Length]; var fuv = new Vector2[tri.Length];

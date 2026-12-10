@@ -1,24 +1,52 @@
-# S23 — Spline, bilinear patch, combined shader
+# Final — 도토리 동굴 클럽 (작업 중)
 
-Open this folder as a separate Unity 6.6 project. All related assets are in `Assets/S23`. `PreviousS15/` holds the user's S15 landscape (Pavilion scene, SceneWalker) copied into this project.
+Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니다. 기말 작업은 `Assets/Final`, 외부 에셋은 `Assets/ThirdParty`에 둡니다.
 
-## Scenes
+## 장면
 
-- `Assets/S23/S23_PavilionVineCanopy.unity` — **walkable** first-person scene (S15 `SceneWalker`: click to lock the mouse, WASD/arrows to walk, Shift to run, Esc to release). Walk up the stairs onto the deck and into the pavilion.
-  - Four Spline Extrude vines (`S23_Vines_Around_Existing_Pavilion`): each `SplineContainer` holds two splines that share the lower trunk and fork into a Y, extruded at a 2.4 cm radius.
-  - Bilinear-patch leaves (~38 cm, petiole on the stem surface). The patch keeps the leaf PNG's 1347:2100 width:height, and the PNG's petiole→tip diagonal lies along the growth direction, so the texture is not stretched. The two empty corners are pushed to opposite sides so the bilinear surface twists into a curved blade.
-  - Leaf material: URP/Lit with Base Map, Normal Map and Occlusion Map from aitextured.com (see below). A small, dim warm lantern (same tone as the S15 lamps) sits beside each vine so the leaves read at night.
-  - `Roof_Canopy_Bilinear` replaces the disabled `Pavilion_Roof`: four double-sided bilinear patches rising to a peak, visible from above and from below. It reuses the original roof's own material (`Mat_S23_CanopyRoof`, a copy of the FBX `Roof` shingle material), so the pavilion keeps its S15 look.
-  - The scene has its own generated lighting data (`S23_PavilionVineCanopy/LightingData.asset`) with the unchanged S15 lighting settings; the copied scene previously still pointed at S15's lighting data.
-- `Assets/S23/S23_ShaderComparison.unity` — left orb: three S20 materials stacked on one Mesh Renderer; right orb: one material using the two-pass `S23_ToonOutlineVertexColor` shader.
+`Assets/Final/Scenes/Final_AcornClub.unity` — 동굴 안 클럽. 가운데 계단식 무대 위 DJ 부스, 무대를 바라보는 관중 자리, 벽의 무빙 라이트, 천장에서 떨어지는 반짝이.
 
-## Leaf textures
+## 조작 (Play)
 
-`ThirdParty/Leaf_Course.png` is the leaf PNG from the course material (identical to the cleanpng mint-leaf download). It was uploaded to <https://aitextured.com/pbr-texture-generator/> (Normal strength 3.0, AO strength 1.0), and the returned Albedo / Normal / AO maps are in `ThirdParty/MintLeaf/` as `MintLeaf_BaseColor.png`, `MintLeaf_Normal.png` (imported as Normal map), and `MintLeaf_AO.png` (linear).
+| 키 | 동작 |
+|---|---|
+| WASD + 마우스 | SceneWalker로 관중 사이를 걸어 다님 (클릭: 마우스 고정, Esc: 해제) |
+| E (DJ 부스 근처) | 도토리 문지르기 + 음악 + 조명 켜기/끄기 |
+| C | 곡선 경로 카메라 ↔ 걷기 카메라 |
+| L | 이름표 켜기/끄기 |
 
-## Rebuild and verify
+## 요구 항목 위치
 
-- `S23 > Build all scenes` regenerates the vines, leaves, canopy, materials and comparison scene (`Editor/S23SceneBuilder.cs`).
-- `S23 > Rebuild + walkthrough verify + screenshots` rebuilds, then enters Play mode and walks the real CharacterController from the stepping stones, up the stairs, onto the deck and under the canopy, saving frames to `Recordings/` (each capture renders once to warm up first; URP's first frame after loading a scene comes out with a red cast) and the reached positions to `Recordings/S23_walkthrough_log.txt` (`Editor/S23WalkVerifier.cs`, `S23WalkthroughDriver.cs`).
+| 이름표 | 오브젝트 | 코드 |
+|---|---|---|
+| [기말] ⑥ 곡면 메시 | `Cave` | `Scripts/CaveSurface.cs` (곡선을 축 둘레로 돌린 회전 곡면 + 사인 굴곡) |
+| [기말] 코드 메시 | `DJ_Stage` | `Scripts/TieredStage.cs` (층마다 줄어드는 n각 무대, 면별 정점 분할, UV, Base/Normal/Occlusion 맵, 층 수·변 수 Inspector 노출) |
+| [기말] ProBuilder 메시 | `DJ_Booth_ProBuilder` | `Editor/FinalClubBuilder.cs` MakeBooth (Extrude 3회 + 뒤쪽 모서리 올림) |
+| [기말] ⑤ 조명 1 | `Cave` | `Shaders/Final_CaveRock.shader` (N·L → 차가운/따뜻한 색 램프, 클럽 조명 wrap diffuse + 젖은 글린트) |
+| [기말] ⑤ 조명 2 | 인형 재질 | `Shaders/Final_FeltPlush.shader` (Half Lambert + 클럽 조명 색 림) |
+| [중간] ④ 변환 | `MovingLight_*` | `Scripts/MovingLightRig.cs` (받침 → 팔 Yaw → 헤드 Pitch, Matrix4x4) |
+| [중간] ① 반복문 메시 | `DJ_Acorn` | `Scripts/AcornParts.cs` (도토리·도토리 뚜껑 회전체) |
+| [기말] ⑥ 카메라 경로 | `Camera_Path` | `Scripts/SplineCameraPath.cs` |
+| [기말] 심화 데칼 | `Floor_Decal_AcornRings` | 직접 생성한 고리 무늬 텍스처 |
+| [기말] 심화 VFX | `VFX_AcornSparkle` | `VFX_AcornSparkle.vfx` (원형 스폰, Gravity, 랜덤 색·회전, Additive) |
+| [기말] 심화 포스트프로세싱 | `Final_Volume` | `Final_Profile.asset` (ACES, Color Adjustments, Vignette) |
 
-`Recordings/` is git-ignored; its PNGs are for the CyberCampus submission.
+## 캐릭터 슬롯
+
+캐릭터 모델은 사용자가 직접 넣습니다.
+- `DJ_Booth` → `DJBooth.djPrefab`: DJ 캐릭터 프리팹. 도토리는 `handsCentre` 위치에 놓입니다.
+- `Crowd` → `CrowdPlacer.crowdPrefabs`: 관중 프리팹. 우클릭 `Rebuild crowd`로 자리표시(캡슐)를 바꿉니다.
+- `Costume` 컴포넌트: 프리팹에 모자 프리팹을 씌우고 몸 색을 바꿉니다.
+- 인형 재질을 `Final/FeltPlush`로 바꾸면 URP에서 펠트 조명이 적용됩니다.
+
+## 다시 만들기
+
+- `Final > Build Acorn Club scene`: 장면, 재질, 텍스처, 프리팹, Volume Profile, VFX를 다시 생성 (`Editor/FinalClubBuilder.cs`)
+- `Final > Render preview stills`: `Recordings/`에 미리보기 저장
+
+## 출처
+
+- `Assets/Final/Course/SceneWalker.cs`: 수업 공용 1인칭 걷기 스크립트 (요구 항목으로 세지 않음)
+- 음악: `ClubMusic.cs`가 코드로 합성 (외부 음원 없음)
+- 텍스처: 빌더가 코드로 생성 (돌 Base/Normal/Occlusion, 데칼 고리 무늬)
+- AI 도움: 장면 빌더, 메시·셰이더·조명 스크립트 작성에 AI(Claude)를 사용함. 보고서 5. 출처에 범위를 적을 것.

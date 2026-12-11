@@ -28,6 +28,7 @@ public static class FinalPlayCheckRunner
                 FinalPresentationVideo.Done = false;
                 var v = new GameObject("FinalPresentationVideo").AddComponent<FinalPresentationVideo>();
                 v.stride = SessionState.GetInt("Final.VideoStride", 1); SessionState.SetInt("Final.VideoStride", 1);
+                v.length = SessionState.GetFloat("Final.VideoLength", FinalPresentationVideo.Length); SessionState.SetFloat("Final.VideoLength", FinalPresentationVideo.Length);
                 v.outDir = Path.GetFullPath(v.stride > 1 ? "Recordings/VideoPreview" : "Recordings/Video");
             }
             if (s == PlayModeStateChange.EnteredPlayMode && SessionState.GetBool("Final.Check", false))
@@ -65,6 +66,13 @@ public static class FinalPlayCheckRunner
     {
         SessionState.SetBool("Final.Slides", true);
         RunAndQuit();
+    }
+
+    // only the first 30 s (name-tag check part) into Recordings/Video
+    public static void RunVideoCheckPartAndQuit()
+    {
+        SessionState.SetFloat("Final.VideoLength", 30f);
+        RunVideoAndQuit();
     }
 
     public static void RunVideoPreviewAndQuit()

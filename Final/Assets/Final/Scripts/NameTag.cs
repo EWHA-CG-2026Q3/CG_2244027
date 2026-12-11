@@ -14,6 +14,10 @@ public class NameTag : MonoBehaviour
     static int toggledFrame = -1;
     TextMesh text;
 
+    // tags start hidden in every Play session (also when domain reload is off)
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetHidden() { visible = false; toggledFrame = -1; all.Clear(); }
+
     void OnEnable() { all.Add(this); }
     void OnDisable() { all.Remove(this); }
 
@@ -47,6 +51,12 @@ public class NameTag : MonoBehaviour
             var cam = Camera.main;
             text.transform.position = transform.position + offset;
             if (cam) text.transform.rotation = cam.transform.rotation;   // billboard: same facing as the camera, so the text reads left-to-right
+            if (cam)
+            {
+                // shrink tags close to the camera so a nearby tag does not cover the object it names
+                float d = Vector3.Distance(cam.transform.position, text.transform.position);
+                text.characterSize = size * Mathf.Clamp(d / 4f, 0.3f, 1f);
+            }
         }
     }
 }

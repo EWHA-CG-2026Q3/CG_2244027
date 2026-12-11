@@ -8,7 +8,7 @@ Mid 프로젝트의 `*_Expressions` 프리팹 12개와 그 메시·재질·셰�
 - Mid 재질 52개를 `Final/FeltPlush`로 변환 (털 재질은 정점 색 + 양면)
 - `Assets/Final/Prefabs/Characters/`에 감싼 프리팹 생성: 모든 캐릭터의 머리 꼭대기 높이를 같게(이전 평균의 1.15 × 1.2배, 관중 배치 때 크기 무작위 변화 없음), 목(NeckPivot)을 옮겨 머리 중심을 몸 중심 바로 위에, 얼굴이 +Z, 발이 y=0. Mid 원본 프리팹은 바꾸지 않음 (중첩 프리팹)
 - `Final_AcornMob`: 치이카와 모델 + 눈·입·볼터치 숨김 + 회색 몸(`Final_MobGrey`) + 도토리 뚜껑
-- `Final_DJ_Usagi`: 우사기 + 도토리 뚜껑, ProBuilder 의자에 앉은 자세(발을 앞으로 돌리고 몸을 의자 높이 `DJBooth.SeatHeight`로), 한 손에 풀잎(코드 메시 `Final_Leaf`), 다른 손에 도토리
+- `Final_DJ_Usagi`: 우사기 + 도토리 뚜껑, ProBuilder 버섯 의자에 앉은 자세(발을 앞으로 돌리고 몸을 의자 높이 `DJBooth.SeatHeight`로), 한 손에 풀잎(코드 메시 `Final_Leaf`), 다른 손에 도토리
 - 장면: `DJ_Booth.djPrefab` = DJ 우사기 (`DJ_Seat_ProBuilder` 의자 위), `Crowd` = Scatter 배치(최소 간격 1.25 m, 모브 27명, 입구 쪽 통로 비움): 모몽가–카니, 하치와레–치이카와는 `Pairs`로 나란히, 나머지 친구 7명은 무대 가까운 쪽 무작위, 그 밖은 모브. `Seed`를 바꾸고 Rebuild crowd 하면 다른 배치
 
 모델을 Mid에서 고친 뒤 다시 가져오면 이 메뉴를 한 번 더 실행하면 됩니다. 아래는 직접 바꾸고 싶을 때의 수동 방법입니다.

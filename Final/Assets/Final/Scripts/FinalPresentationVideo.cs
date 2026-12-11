@@ -15,6 +15,7 @@ public class FinalPresentationVideo : MonoBehaviour
     public const int Fps = 30, W = 1920, H = 1080;
     public const float Length = 120f;
     public static bool Done;
+    public float length = Length;         // <120: record only the start (e.g. 30 = the name-tag check part)
     public int stride = 1;                // >1: save only every n-th frame (quick framing check)
 
     struct Pose { public Vector3 pos, look; public Pose(Vector3 p, Vector3 l) { pos = p; look = l; } }
@@ -42,12 +43,13 @@ public class FinalPresentationVideo : MonoBehaviour
 
         Time.captureFramerate = Fps;
         door.Open();                                    // music, lights and dancing start at frame 0
-        int frames = Mathf.RoundToInt(Length * Fps);
+        int frames = Mathf.RoundToInt(length * Fps);
+        NameTag.SetAllVisible(true);                   // 0-30 s: name tags on (same as pressing L in Play)
         bool reset = false, reopened = false;
         for (int f = 0; f < frames; f++)
         {
             float t = f / (float)Fps;
-            if (t >= 30f && !reset) { reset = true; door.ResetClosed(); }
+            if (t >= 30f && !reset) { reset = true; door.ResetClosed(); NameTag.SetAllVisible(false); }
             if (t >= 32.5f && !reopened) { reopened = true; door.Open(); }
             Camera c = t >= 44f && t < 84f ? pathCam : cam;
             Pose p = PoseAt(t);
@@ -71,11 +73,12 @@ public class FinalPresentationVideo : MonoBehaviour
         Vector3 In(Vector3 r) => new Vector3(-r.x, 0f, -r.z).normalized;
         Vector3 seat = GameObject.Find("DJ_Seat_ProBuilder").transform.position + Vector3.up * 0.25f;
         Vector3 dj = stand.position + Vector3.up * 0.8f;
+        var entrance = FindFirstObjectByType<CaveEntrance>();
         return new[]
         {
             new Pose(acorn + new Vector3(0.45f, 0.35f, -1.5f), acorn),                                         // [중간] ① 반복문 메시
             new Pose(rig0 + In(rig0) * 2.4f + Vector3.down * 1.1f + Vector3.Cross(Vector3.up, In(rig0)) * 1.2f, rig0 + Vector3.down * 0.5f + In(rig0) * 0.6f),                // [중간] ④ 변환
-            new Pose(rig2 + In(rig2) * 4.5f + Vector3.down * 2.6f, rig2 + In(rig2) * 2f + Vector3.down * 1.4f), // [중간] 추가 요소
+            new Pose(new Vector3(0.9f, 2.0f, entrance.frontZ + 3.6f), new Vector3(0f, 1.6f, entrance.frontZ - 1.5f)),     // [중간] 추가 요소 (아치 통로)
             new Pose(new Vector3(0.8f, 1.4f, -5.4f), new Vector3(0f, 0.5f, -1.5f)),                            // [기말] 코드 메시
             new Pose(seat + new Vector3(1.4f, 0.55f, -1.6f), seat + Vector3.up * 0.3f),                         // [기말] ProBuilder 메시
             new Pose(new Vector3(1.6f, 2.0f, 0.6f), new Vector3(5.5f, 2.1f, 5.5f)),                            // [기말] ⑤ 조명 1

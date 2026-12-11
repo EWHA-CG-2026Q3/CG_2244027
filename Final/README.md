@@ -16,6 +16,7 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 | Space | 점프 (0.9 m, 땅에 있을 때만) |
 | E (DJ 근처) | 음악 + 조명 + 도토리 문지르기 끄기/켜기 |
 | C | 곡선 경로 카메라 ↔ 걷기 카메라 |
+| L | 요구 항목 이름표 켜기/끄기 (Play 시작 때는 꺼져 있음, `NameTag`) |
 
 ## 요구 항목 위치
 
@@ -23,11 +24,12 @@ Unity 6.6 (6000.6.0f1), URP. 이 폴더를 별도 Unity 프로젝트로 엽니�
 |---|---|---|
 | [기말] ⑥ 곡면 메시 | `Cave` | `Scripts/CaveSurface.cs` (곡선을 축 둘레로 돌린 회전 곡면 + 사인 굴곡) |
 | [기말] 코드 메시 | `DJ_Stage` | `Scripts/TieredStage.cs` (층마다 줄어드는 n각 무대, 면별 정점 분할, UV, Base/Normal/Occlusion 맵, 층 수·변 수 Inspector 노출) |
-| [기말] ProBuilder 메시 | `DJ_Seat_ProBuilder` | `Editor/FinalClubBuilder.cs` MakeBooth (DJ 의자: 윗면 Extrude 방석, 아랫면 Extrude 받침, 위·아래 정점을 안쪽으로 모아 둥글게) |
+| [기말] ProBuilder 메시 | `DJ_Seat_ProBuilder` | `Editor/FinalClubBuilder.cs` MakeBooth (DJ 버섯 의자: 원기둥 줄기 → 윗면 Extrude 후 테두리를 밖으로 밀어 갓 아랫면 → Extrude 갓 테두리 → Extrude 2번 하며 안으로 모아 둥근 갓 → 아랫면 Extrude 후 밖으로 밀어 밑동, 갓 테두리 정점을 물결 모양으로 올리고 내림, 면별 재질 2개) |
 | [기말] ⑤ 조명 1 | `Cave` | `Shaders/Final_CaveRock.shader` (N·L → 차가운/따뜻한 색 램프, 클럽 조명 wrap diffuse + 젖은 글린트) |
 | [기말] ⑤ 조명 2 | 인형 재질 | `Shaders/Final_FeltPlush.shader` (Half Lambert + 클럽 조명 색 림) |
 | [중간] ④ 변환 | `MovingLight_*` | `Scripts/MovingLightRig.cs` (받침 → 팔 Yaw → 헤드 Pitch, Matrix4x4) |
 | [중간] ① 반복문 메시 | `DJ_Acorn` | `Scripts/AcornParts.cs` (도토리·도토리 뚜껑 회전체) |
+| [중간] 추가 요소 (① 메시 하나 더) | `Cave_Entrance` | `Scripts/CaveEntrance.cs` (반복문으로 만든 아치 단면을 길이 방향으로 쓸어낸 통로, 둥근 나무 문) |
 | [기말] ⑥ 카메라 경로 | `Camera_Path` | `Scripts/SplineCameraPath.cs` |
 | [기말] 심화 데칼 | `Floor_Decal_AcornRings` | 직접 생성한 고리 무늬 텍스처 |
 | [기말] 심화 VFX | `VFX_AcornSparkle` | `VFX_AcornSparkle.vfx` (원형 스폰, Gravity, 랜덤 색·회전, Additive) |

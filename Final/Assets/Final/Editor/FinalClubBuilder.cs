@@ -214,10 +214,22 @@ public static class FinalClubBuilder
         follower.path = container; follower.pathCamera = pathCam; follower.walkerCamera = cam;
         follower.lookTargets = new[] { stand, crowd.transform, booth.transform, stand, crowd.transform, decal.transform, stand };
 
-        // (no name tags in the scene: the requirement list is in README / the report)
+        // --- name tags (hidden at start, L key shows / hides them) ---
+        Tag(acorn.gameObject, "[중간] ① 반복문 메시: 도토리 회전체", new Vector3(-0.6f, 0.05f, -0.25f));
+        Tag(GameObject.Find("MovingLight_0"), "[중간] ④ 변환: 무빙 라이트 받침→팔→헤드 행렬", new Vector3(0f, -0.6f, 0f));
+        Tag(entrance.gameObject, "[중간] 추가 요소 (① 메시 하나 더): 아치 통로", new Vector3(0f, 3.15f, entrance.frontZ + 0.6f));
+        Tag(stage, "[기말] 코드 메시: 층마다 줄어드는 DJ 무대", new Vector3(0f, 0.6f, -2.8f));
+        Tag(booth.transform.Find("DJ_Seat_ProBuilder").gameObject, "[기말] ProBuilder 메시: 버섯 의자", new Vector3(0.95f, 0.25f, 0.3f));
+        Tag(cave, "[기말] ⑤ 조명 1: 동굴 바위 셰이더 (따뜻한/차가운 두 색)", new Vector3(4f, 2.2f, 4f));
+        Tag(stand.gameObject, "[기말] ⑤ 조명 2: 펠트 인형 셰이더 (Half Lambert + 림)", new Vector3(0f, 2.1f, 0f));
+        Tag(pathGo, "[기말] ⑥ 카메라 경로: 클럽 일주 (C 키)", new Vector3(-4.8f, 2.9f, -2.6f));
+        Tag(cave, "[기말] ⑥ 곡면 메시: 축 둘레로 돌린 울퉁불퉁한 동굴", new Vector3(-4f, 2.2f, 4f));
+        Tag(decal.gameObject, "[기말] 심화 데칼: 도토리 고리 바닥 무늬", new Vector3(3.3f, 0.4f, -1.2f));
+        Tag(vfx.gameObject, "[기말] 심화 VFX: 반짝이 꽃가루", new Vector3(0f, 3.8f, 0f));
         // --- post-processing ---
         var volume = new GameObject("Final_Volume", typeof(Volume)).GetComponent<Volume>();
         volume.isGlobal = true; volume.sharedProfile = profile;
+        Tag(volume.gameObject, "[기말] 심화 포스트프로세싱: Final_Profile (톤매핑, 색 보정, 비네트)", new Vector3(0f, 4.4f, 1.0f));
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log("Final club scene built: " + ScenePath);
@@ -248,6 +260,11 @@ public static class FinalClubBuilder
         m.RecalculateNormals(); m.RecalculateBounds();
         AssetDatabase.CreateAsset(m, p);
         return m;
+    }
+
+    static void Tag(GameObject go, string label, Vector3 offset)
+    {
+        var t = go.AddComponent<NameTag>(); t.label = label; t.offset = offset;
     }
 
     static Texture2D MakeDecalTexture()
@@ -329,33 +346,82 @@ public static class FinalClubBuilder
 
     static GameObject MakeBooth(Material mat)
     {
-        // [기말] ProBuilder 메시: DJ 의자 (the stool the DJ sits on)
-        // One flat cube as the stool body; its top face is extruded up into a cushion, the cushion's top vertices are
-        // pulled in so it rounds off, and the bottom face is extruded down into a short plinth that is also tapered.
+        // [기말] ProBuilder 메시: DJ 버섯 의자 (the mushroom stool the DJ sits on), one ProBuilder mesh from one cylinder:
+        //  1. cylinder (12 sides) = the stem
+        //  2. extrude the top cap up, then push its ring outward          -> underside of the mushroom cap
+        //  3. extrude the top cap up again                                -> rim of the cap
+        //  4. extrude the top cap up twice, pulling the ring in each time -> domed top the DJ sits on
+        //  5. extrude the bottom cap down and push its ring outward       -> flared foot
+        //  6. move the rim vertices up and down in a wave so the cap edge is uneven, and tilt the stem slightly
+        //  cap faces get a second material (red cap, cream stem) with per-face submesh indices.
         var root = new GameObject("DJ_Booth");                    // also holds the DJBooth interaction component
-        float body = DJBooth.SeatHeight - 0.16f;
-        var pb = ShapeGenerator.GenerateCube(PivotLocation.Center, new Vector3(0.62f, body, 0.55f));
+        var pb = ShapeGenerator.GenerateCylinder(PivotLocation.Center, 12, 0.15f, 0.17f, 0);
         pb.gameObject.name = "DJ_Seat_ProBuilder";
-        pb.GetComponent<MeshRenderer>().sharedMaterial = mat;
-        Face Extreme(bool up) => pb.faces.Where(f => Mathf.Abs(PBMath.Normal(pb, f).y) > 0.9f)
-            .OrderBy(f => (up ? -1f : 1f) * f.distinctIndexes.Average(i => pb.positions[i].y)).First();
-        pb.Extrude(new[] { Extreme(true) }, ExtrudeMethod.FaceNormal, 0.1f);           // 1: cushion
         pb.ToMesh(); pb.Refresh();
-        pb.Extrude(new[] { Extreme(false) }, ExtrudeMethod.FaceNormal, 0.06f);         // 2: plinth
-        pb.ToMesh(); pb.Refresh();
-        var pos = pb.positions.ToArray();
-        float maxY = pos.Max(p => p.y), minY = pos.Min(p => p.y);
-        for (int i = 0; i < pos.Length; i++)
+
+        float Y(bool top) => top ? pb.positions.Max(p => p.y) : pb.positions.Min(p => p.y);
+        Face[] Cap(bool top)
         {
-            if (pos[i].y > maxY - 0.01f) pos[i] = new Vector3(pos[i].x * 0.82f, pos[i].y, pos[i].z * 0.82f);   // round the cushion
-            if (pos[i].y < minY + 0.01f) pos[i] = new Vector3(pos[i].x * 0.75f, pos[i].y, pos[i].z * 0.75f);   // taper the plinth
+            float y = Y(top);
+            return pb.faces.Where(f => (top ? 1f : -1f) * PBMath.Normal(pb, f).y > 0.9f
+                && Mathf.Abs(f.distinctIndexes.Average(k => pb.positions[k].y) - y) < 0.005f).ToArray();
         }
-        pb.positions = pos;
+        void Ring(bool top, float scale, float dy = 0f)
+        {
+            float y = Y(top); var pos = pb.positions.ToArray();
+            for (int k = 0; k < pos.Length; k++)
+                if (Mathf.Abs(pos[k].y - y) < 0.002f) pos[k] = new Vector3(pos[k].x * scale, pos[k].y + dy, pos[k].z * scale);
+            pb.positions = pos; pb.ToMesh(); pb.Refresh();
+        }
+        void Extrude(bool top, float d) { pb.Extrude(Cap(top), ExtrudeMethod.FaceNormal, d); pb.ToMesh(); pb.Refresh(); }
+
+        float stemTop = Y(true);
+        Extrude(true, 0.05f); Ring(true, 2.55f);                  // 2: flare out into the cap underside
+        float rimBottom = Y(true);
+        Extrude(true, 0.06f);                                     // 3: cap rim
+        Extrude(true, 0.07f); Ring(true, 0.78f);                  // 4a: dome shoulder
+        Extrude(true, 0.05f); Ring(true, 0.62f);                  // 4b: flattened dome top (the seat)
+        Extrude(false, 0.03f); Ring(false, 1.45f);                // 5: flared foot
+
+        // 6: wavy cap rim and a slightly leaning stem
+        var ps = pb.positions.ToArray();
+        float yMin = ps.Min(p => p.y);
+        for (int k = 0; k < ps.Length; k++)
+        {
+            Vector3 p = ps[k];
+            float a = Mathf.Atan2(p.z, p.x);
+            if (p.y >= rimBottom - 0.001f && p.y <= rimBottom + 0.061f) p.y += 0.014f * Mathf.Sin(3f * a + 0.6f);
+            if (p.y <= stemTop + 0.001f) p.x += 0.025f * (p.y - yMin) / (stemTop - yMin + 1e-4f) - 0.0125f;
+            ps[k] = p;
+        }
+        pb.positions = ps; pb.ToMesh(); pb.Refresh();
+
+        // fit the total height to the seat height (bottom on the stage, top at SeatHeight)
+        float h = Y(true) - Y(false);
+        pb.transform.localScale = new Vector3(1f, DJBooth.SeatHeight / h, 1f);
+
+        // two materials: cream stem, red-brown cap (faces at or above the cap underside)
+        var stemMat = Variant(mat, "Final_MushroomStem", new Color(0.93f, 0.86f, 0.72f));
+        var capMat = Variant(mat, "Final_MushroomCap", new Color(0.6f, 0.2f, 0.15f));
+        pb.GetComponent<MeshRenderer>().sharedMaterials = new[] { stemMat, capMat };   // before ToMesh: ProBuilder clamps face submeshes to the material count
+        foreach (var f in pb.faces)
+            f.submeshIndex = f.distinctIndexes.Average(k => pb.positions[k].y) > stemTop + 0.01f ? 1 : 0;
         pb.ToMesh(); pb.Refresh();
+
         var mc = pb.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = pb.GetComponent<MeshFilter>().sharedMesh;
         pb.transform.SetParent(root.transform, false);
-        pb.transform.localPosition = new Vector3(0f, -minY, 0f);       // bottom on the stage, top at SeatHeight
+        pb.transform.localPosition = new Vector3(0f, -Y(false) * pb.transform.localScale.y, 0f);
         return root;
+    }
+
+    static Material Variant(Material src, string name, Color c)
+    {
+        string path = "Assets/Final/Materials/" + name + ".mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (!m) { m = new Material(src) { name = name }; AssetDatabase.CreateAsset(m, path); }
+        m.shader = src.shader; m.SetColor("_BaseColor", c); m.SetFloat("_Smoothness", 0.25f);
+        EditorUtility.SetDirty(m);
+        return m;
     }
 
     static GameObject MakeAcornPrefab(string name, AcornParts.Part part, Material mat, float radius)
